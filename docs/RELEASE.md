@@ -88,7 +88,7 @@ actually publish.
 
 ```bash
 npm run type-check     # must pass
-npm test               # must pass (103 tests)
+npm test               # must pass (101 tests)
 npx expo-doctor        # must be 21/21
 ```
 
@@ -234,7 +234,6 @@ with entries, the note/photo entry, the export dialog, and the Tools hub.
 > • Attach receipt photos, pinch to zoom — included in the exported PDF
 > • Optional notes on any entry
 > • Favorite files for quick access
-> • Filter entries by date (today, yesterday, last 7 days, this month)
 > • Export to PDF
 > • Export all files at once as a ZIP
 > • Swipe to delete, with undo
@@ -357,11 +356,6 @@ on a device. Walk these on at least two different phones:
       both → it moves into a "Favorites" section at the top of the home
       screen; un-starring moves it back down. With zero favorites, no
       section headers show at all (unchanged from before)
-- [ ] **Date filter**: inside a file, tap a date chip (Today / Yesterday /
-      Last 7 Days / This Month) → the table and subtotal narrow to matching
-      entries only, and the input row hides (same read-only behavior as
-      search). Combine a date chip with the search box → both apply
-      together. **All Time** clears it
 - [ ] **First-run notice**: fresh install → the "Your data stays with you"
       screen shows first, its Privacy Policy / Terms links open in the browser,
       **Got it** dismisses it, then the currency picker appears. It does not
@@ -529,13 +523,6 @@ background color (`BG_TOP`/`BG_BOTTOM` in the script); change both together.
   wording, matching may degrade gracefully to "amount found, description
   blank" rather than fail outright, since the user always confirms a draft
   before anything is saved.
-- **Date filter is fixed presets, not a custom range.** Today / Yesterday /
-  Last 7 Days / This Month / All Time (`src/utils/helpers.ts` →
-  `matchesDateFilter`) — no calendar picker. Deliberately simple: a custom
-  range would mean either a new native date-picker dependency (another
-  dev-client rebuild, on top of the share-intent one above) or hand-rolling
-  a calendar widget, for a "pick two arbitrary dates" need nobody's asked
-  for yet.
 - **CSV/Excel export was removed** (previously `exportToCSV`/`downloadCSV`
   in `src/services/export.ts`) — PDF only now, by request. If it's ever
   wanted back, the removed functions' logic is in git history (see the
