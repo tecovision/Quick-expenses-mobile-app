@@ -456,20 +456,29 @@ Already applied to keep it down:
 
 ## App icon
 
-`assets/icon.png`, `adaptive-icon.png`, `splash-icon.png`, `store-icon-512.png`,
-`favicon.png`, `logo.png` (the in-app header mark), and `feature-graphic.png`
-are all generated from one source, `scripts/gen_icon.py` — a flat receipt +
-checkmark-badge mark drawn with plain PIL geometry (no external art, no font
-glyph dependency). To change a brand color or re-balance the layout, edit the
-constants/functions at the top of that script and re-run:
+By request, reverted to the pre-redesign icon (the blue receipt + $/€/₹
+coin cluster) — `assets/icon.png`, `adaptive-icon.png`, `splash-icon.png`,
+`favicon.png`, `logo.png` (in-app header mark), and `store-icon-512.png`
+are all hand-placed copies of that earlier design (restored from git
+history at commit `bc2f6bc`, which had already fixed its full-bleed/
+adaptive-safe-zone issues — see that commit's message). `logo.png` and
+`store-icon-512.png` didn't exist back then (the app used `icon.png`
+directly for the in-app header, and there was no dedicated Play Store
+hi-res icon yet), so those two are resized copies of the restored
+`icon.png` rather than originals. `feature-graphic.png` (the 1024×500
+Play Store promo banner) was left as-is — there's no old equivalent to
+restore, and it's a listing asset, not part of the app itself.
+`android.adaptiveIcon.backgroundColor` in `app.json` was also restored to
+`#F9F9F9` (from `#007AFF`) — this icon's foreground image already has its
+own blue baked in with light padding around it, so the background needs
+to be neutral, not blue, or the mask edge looks wrong.
 
-```bash
-python scripts/gen_icon.py
-```
-
-Don't hand-edit the PNGs directly — the next script run would overwrite them.
-`android.adaptiveIcon.backgroundColor` in `app.json` is tied to this mark's
-background color (`BG_TOP`/`BG_BOTTOM` in the script); change both together.
+`scripts/gen_icon.py` (the flat receipt+checkmark mark, PIL-generated, no
+external art) is still in the repo and still works if the newer design is
+ever wanted back — run `python scripts/gen_icon.py` to regenerate all
+seven files from it. Until/unless that happens, **don't run it by
+accident** — it will overwrite the restored assets above with the newer
+design again.
 
 ## Known gaps / tech debt
 
