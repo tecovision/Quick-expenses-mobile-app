@@ -14,7 +14,7 @@ import {
   ScrollView,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Expense } from '../types';
+import { Expense, EntryType } from '../types';
 import { colors, typography, spacing, radius } from '../constants/theme';
 import { deleteAttachment } from '../services/attachments';
 import { pickPhoto, PhotoSource } from '../services/photoPicker';
@@ -28,6 +28,7 @@ interface Props {
   onSubmit: (
     particular: string,
     amount: number,
+    type: EntryType,
     extras: { note?: string; photoUri?: string }
   ) => void;
   onClose: () => void;
@@ -36,6 +37,7 @@ interface Props {
 export function ExpenseForm({ visible, editingExpense, onSubmit, onClose }: Props) {
   const [particular, setParticular] = useState('');
   const [amount, setAmount]         = useState('');
+  const [type, setType]             = useState<EntryType>('expense');
   const [note, setNote]             = useState('');
   const [photoUri, setPhotoUri]     = useState<string | undefined>(undefined);
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -56,6 +58,7 @@ export function ExpenseForm({ visible, editingExpense, onSubmit, onClose }: Prop
     if (visible) {
       setParticular(editingExpense?.particular ?? '');
       setAmount(editingExpense ? String(editingExpense.amount) : '');
+      setType(editingExpense?.type ?? 'expense');
       setNote(editingExpense?.note ?? '');
       setPhotoUri(editingExpense?.photoUri);
       setOriginalPhotoUri(editingExpense?.photoUri);
@@ -75,7 +78,7 @@ export function ExpenseForm({ visible, editingExpense, onSubmit, onClose }: Prop
     if (originalPhotoUri && originalPhotoUri !== photoUri) {
       await deleteAttachment(originalPhotoUri);
     }
-    onSubmit(trimmed, parsed, {
+    onSubmit(trimmed, parsed, type, {
       note: note.trim() || undefined,
       photoUri: photoUri || undefined,
     });
@@ -122,7 +125,32 @@ export function ExpenseForm({ visible, editingExpense, onSubmit, onClose }: Prop
         >
           <Pressable style={styles.dialog} onPress={() => {}}>
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <Text style={styles.title}>{editingExpense ? 'Edit Expense' : 'Add Expense'}</Text>
+              <Text style={styles.title}>
+                {editingExpense ? 'Edit' : 'Add'} {type === 'income' ? 'Income' : 'Expense'}
+              </Text>
+
+              <View style={styles.typeRow}>
+                <TouchableOpacity
+                  style={[styles.typePill, type === 'expense' && styles.typePillExpenseActive]}
+                  onPress={() => setType('expense')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Expense"
+                >
+                  <Text style={[styles.typePillText, type === 'expense' && styles.typePillTextActive]}>
+                    Expense
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.typePill, type === 'income' && styles.typePillIncomeActive]}
+                  onPress={() => setType('income')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Income"
+                >
+                  <Text style={[styles.typePillText, type === 'income' && styles.typePillTextActive]}>
+                    Income
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
               <Text style={styles.label}>Description</Text>
               <TextInput
@@ -243,6 +271,36 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
     color: colors.textPrimary,
     marginBottom: spacing.lg,
+  },
+  typeRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  typePill: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.bgSurface,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  typePillExpenseActive: {
+    backgroundColor: colors.expenseSoft,
+    borderColor: colors.expense,
+  },
+  typePillIncomeActive: {
+    backgroundColor: colors.incomeSoft,
+    borderColor: colors.income,
+  },
+  typePillText: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.semibold,
+    color: colors.textMuted,
+  },
+  typePillTextActive: {
+    color: colors.textPrimary,
   },
   label: {
     fontSize: typography.sizes.xs,

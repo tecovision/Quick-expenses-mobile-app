@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Currency, DeletedExpenseFile, Expense, ExpenseFile, Note, TodoItem } from '../types';
+import { Currency, DeletedExpenseFile, EntryType, Expense, ExpenseFile, Note, TodoItem } from '../types';
 import {
   loadFiles, saveFiles,
   loadDeletedFiles, saveDeletedFiles,
@@ -107,6 +107,7 @@ interface StoreState {
     fileId: string,
     particular: string,
     amount: number,
+    type: EntryType,
     extras?: { note?: string; photoUri?: string }
   ) => void;
   updateExpense: (
@@ -114,6 +115,7 @@ interface StoreState {
     expId: string,
     particular: string,
     amount: number,
+    type: EntryType,
     extras?: { note?: string; photoUri?: string }
   ) => void;
   deleteExpense: (fileId: string, expId: string) => void;
@@ -297,13 +299,14 @@ export const useStore = create<StoreState>((set, get) => ({
     saveFiles(files);
   },
 
-  addExpense: (fileId, particular, amount, extras) => {
+  addExpense: (fileId, particular, amount, type, extras) => {
     const note      = extras?.note?.trim();
     const photoUri  = extras?.photoUri;
     const expense: Expense = {
       id: uid(),
       particular: particular.trim(),
       amount,
+      type,
       createdAt: new Date().toISOString(),
       ...(note     ? { note }     : {}),
       ...(photoUri ? { photoUri } : {}),
@@ -317,7 +320,7 @@ export const useStore = create<StoreState>((set, get) => ({
     saveFiles(files);
   },
 
-  updateExpense: (fileId, expId, particular, amount, extras) => {
+  updateExpense: (fileId, expId, particular, amount, type, extras) => {
     const noteTrimmed = extras?.note?.trim();
     const files = get().files.map(f =>
       f.id === fileId
@@ -329,6 +332,7 @@ export const useStore = create<StoreState>((set, get) => ({
                     ...e,
                     particular: particular.trim(),
                     amount,
+                    type,
                     // When extras is undefined the caller doesn't touch note/photo.
                     // When extras is present, an empty/undefined field clears it.
                     ...(extras

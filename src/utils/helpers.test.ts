@@ -1,7 +1,9 @@
 import {
   parseAmount,
   MAX_EXPENSE_AMOUNT,
-  fileTotal,
+  fileTotals,
+  fileHeadlineTotal,
+  formatSignedAmount,
   formatCurrency,
   uid,
 } from './helpers';
@@ -53,18 +55,56 @@ describe('parseAmount', () => {
   });
 });
 
-describe('fileTotal', () => {
-  it('sums amounts', () => {
-    expect(fileTotal([{ amount: 1 }, { amount: 2.5 }, { amount: 3 }])).toBe(6.5);
+describe('fileTotals', () => {
+  it('sums expenses when there is no income', () => {
+    const t = fileTotals([
+      { amount: 1, type: 'expense' }, { amount: 2.5, type: 'expense' }, { amount: 3, type: 'expense' },
+    ]);
+    expect(t).toEqual({ income: 0, expense: 6.5, balance: -6.5 });
   });
 
-  it('returns 0 for an empty list', () => {
-    expect(fileTotal([])).toBe(0);
+  it('treats an entry with no type as an expense (pre-income-tracking data)', () => {
+    const t = fileTotals([{ amount: 5 }]);
+    expect(t).toEqual({ income: 0, expense: 5, balance: -5 });
+  });
+
+  it('separates income from expense and computes the net balance', () => {
+    const t = fileTotals([
+      { amount: 500, type: 'income' },
+      { amount: 200, type: 'expense' },
+      { amount: 100, type: 'income' },
+    ]);
+    expect(t).toEqual({ income: 600, expense: 200, balance: 400 });
+  });
+
+  it('returns zeros for an empty list', () => {
+    expect(fileTotals([])).toEqual({ income: 0, expense: 0, balance: 0 });
   });
 
   it('rounds away accumulated float drift', () => {
-    expect(fileTotal([{ amount: 0.1 }, { amount: 0.2 }])).toBe(0.3);
-    expect(fileTotal([{ amount: 100.01 }, { amount: 0.1 }, { amount: 0.2 }])).toBe(100.31);
+    const t = fileTotals([{ amount: 0.1, type: 'expense' }, { amount: 0.2, type: 'expense' }]);
+    expect(t.expense).toBe(0.3);
+  });
+});
+
+describe('fileHeadlineTotal', () => {
+  it('is the plain expense total when the file has no income (unchanged from before income tracking)', () => {
+    expect(fileHeadlineTotal([{ amount: 10, type: 'expense' }, { amount: 5, type: 'expense' }])).toBe(15);
+  });
+
+  it('is the net balance once the file has any income', () => {
+    expect(fileHeadlineTotal([{ amount: 500, type: 'income' }, { amount: 200, type: 'expense' }])).toBe(300);
+  });
+});
+
+describe('formatSignedAmount', () => {
+  it('prefixes income with a plus sign', () => {
+    expect(formatSignedAmount(500, 'income')).toBe(`+${formatCurrency(500)}`);
+  });
+
+  it('prefixes expense (or no type) with a minus sign', () => {
+    expect(formatSignedAmount(200, 'expense')).toBe(`−${formatCurrency(200)}`);
+    expect(formatSignedAmount(200, undefined)).toBe(`−${formatCurrency(200)}`);
   });
 });
 

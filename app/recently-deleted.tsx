@@ -9,7 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStore } from '@/store/useStore';
 import { DeletedExpenseFile } from '@/types';
 import { colors, typography, spacing, radius, shadows, layout } from '@/constants/theme';
-import { fileTotal, timeAgo } from '@/utils/helpers';
+import { fileHeadlineTotal, timeAgo } from '@/utils/helpers';
 import { useCurrency } from '@/hooks/useCurrency';
 import { IconButton } from '@/components/IconButton';
 import { EmptyState } from '@/components/EmptyState';
@@ -87,7 +87,7 @@ export default function RecentlyDeletedScreen() {
                 <View style={styles.info}>
                   <Text style={styles.fileName} numberOfLines={1}>{item.name}</Text>
                   <Text style={styles.meta}>
-                    {item.expenses.length} expense{item.expenses.length !== 1 ? 's' : ''} · {formatAmount(fileTotal(item.expenses))}
+                    {item.expenses.length} {item.expenses.length !== 1 ? 'entries' : 'entry'} · {formatAmount(fileHeadlineTotal(item.expenses))}
                   </Text>
                   <Text style={styles.deletedAt}>Deleted {timeAgo(item.deletedAt)}</Text>
                 </View>

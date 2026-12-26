@@ -12,7 +12,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { ExpenseFile } from '../types';
 import { colors, typography, spacing, radius, shadows } from '../constants/theme';
-import { fileTotal } from '../utils/helpers';
+import { fileTotals } from '../utils/helpers';
 import { useStore } from '../store/useStore';
 import { useCurrency } from '../hooks/useCurrency';
 import { IconButton } from './IconButton';
@@ -27,7 +27,9 @@ export function FileCard({ file }: Props) {
   const deleteFile = useStore((s) => s.deleteFile);
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const { formatAmount } = useCurrency();
-  const total = fileTotal(file.expenses);
+  const totals = fileTotals(file.expenses);
+  const hasIncome = totals.income > 0;
+  const headline = hasIncome ? totals.balance : totals.expense;
 
   const translateX = useRef(new Animated.Value(0)).current;
   const isOpen = useRef(false);
@@ -116,12 +118,19 @@ export function FileCard({ file }: Props) {
                 {file.name}
               </Text>
               <Text style={styles.meta}>
-                {file.expenses.length} expense{file.expenses.length !== 1 ? 's' : ''}
+                {file.expenses.length} {file.expenses.length !== 1 ? 'entries' : 'entry'}
               </Text>
             </View>
           </View>
           <View style={styles.right}>
-            <Text style={styles.total}>{formatAmount(total)}</Text>
+            <Text
+              style={[
+                styles.total,
+                hasIncome && (headline >= 0 ? styles.totalIncome : styles.totalNegative),
+              ]}
+            >
+              {formatAmount(headline)}
+            </Text>
             <IconButton
               name={file.favorite ? 'star' : 'star-outline'}
               onPress={() => toggleFavorite(file.id)}
@@ -218,5 +227,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
     color: colors.textPrimary,
   },
+  totalIncome: { color: colors.income },
+  totalNegative: { color: colors.expense },
   deleteIconBtn: { width: 28, height: 28 },
 });

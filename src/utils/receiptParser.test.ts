@@ -8,6 +8,7 @@ describe('parseSharedReceipt', () => {
     expect(r.amount).toBe(500);
     expect(r.particular).toBe('Paid to John Doe');
     expect(r.note).toContain('UTR: 123456789012');
+    expect(r.type).toBe('expense');
   });
 
   it('handles comma-grouped and decimal amounts', () => {
@@ -19,22 +20,25 @@ describe('parseSharedReceipt', () => {
     expect(parseSharedReceipt('You paid INR 250 to Vendor').amount).toBe(250);
   });
 
-  it('extracts a "received from" description', () => {
+  it('extracts a "received from" description and infers an income type', () => {
     const r = parseSharedReceipt('You received ₹200 from Jane Smith on 1 Jan 2026');
     expect(r.amount).toBe(200);
     expect(r.particular).toBe('Received from Jane Smith');
+    expect(r.type).toBe('income');
   });
 
-  it('leaves particular blank when no recognizable pattern is present', () => {
+  it('leaves particular blank and type null when no recognizable pattern is present', () => {
     const r = parseSharedReceipt('Transaction of ₹75 completed successfully.');
     expect(r.amount).toBe(75);
     expect(r.particular).toBe('');
+    expect(r.type).toBeNull();
   });
 
   it('leaves amount null when no amount is present', () => {
     const r = parseSharedReceipt('Thanks for using the app!');
     expect(r.amount).toBeNull();
     expect(r.particular).toBe('');
+    expect(r.type).toBeNull();
   });
 
   it('always preserves the full original text as the note', () => {

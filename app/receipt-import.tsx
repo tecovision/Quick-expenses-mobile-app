@@ -22,6 +22,7 @@ import { colors, typography, spacing, radius, layout } from '@/constants/theme';
 import { parseAmount, MAX_PARTICULAR_LENGTH, MAX_NOTE_LENGTH } from '@/utils/helpers';
 import { parseSharedReceipt } from '@/utils/receiptParser';
 import { persistAttachment, deleteAttachment } from '@/services/attachments';
+import { EntryType } from '@/types';
 
 /**
  * Landed on whenever another app hands content to QuickExpenses via Share —
@@ -38,6 +39,7 @@ export default function ReceiptImportScreen() {
 
   const [particular, setParticular] = useState('');
   const [amount, setAmount]         = useState('');
+  const [type, setType]             = useState<EntryType>('expense');
   const [note, setNote]             = useState('');
   const [photoUri, setPhotoUri]     = useState<string | null>(null);
   const [viewerUri, setViewerUri]   = useState<string | null>(null);
@@ -54,6 +56,7 @@ export default function ReceiptImportScreen() {
     const parsed = parseSharedReceipt(sharedText);
     setParticular(parsed.particular);
     setAmount(parsed.amount !== null ? String(parsed.amount) : '');
+    setType(parsed.type ?? 'expense');
     setNote(parsed.note);
     setError('');
   }, [sharedText]);
@@ -119,7 +122,7 @@ export default function ReceiptImportScreen() {
       targetId = useStore.getState().files[0].id;
     }
 
-    addExpense(targetId, trimmed || 'Shared receipt', parsedAmount, {
+    addExpense(targetId, trimmed || 'Shared receipt', parsedAmount, type, {
       note: note.trim().slice(0, MAX_NOTE_LENGTH) || undefined,
       photoUri: photoUri || undefined,
     });
@@ -168,6 +171,30 @@ export default function ReceiptImportScreen() {
             keyboardType="decimal-pad"
             maxLength={15}
           />
+
+          <Text style={styles.label}>Type</Text>
+          <View style={styles.typeRow}>
+            <TouchableOpacity
+              style={[styles.typePill, type === 'expense' && styles.typePillExpenseActive]}
+              onPress={() => setType('expense')}
+              accessibilityRole="button"
+              accessibilityLabel="Expense"
+            >
+              <Text style={[styles.typePillText, type === 'expense' && styles.typePillTextActive]}>
+                Expense
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.typePill, type === 'income' && styles.typePillIncomeActive]}
+              onPress={() => setType('income')}
+              accessibilityRole="button"
+              accessibilityLabel="Income"
+            >
+              <Text style={[styles.typePillText, type === 'income' && styles.typePillTextActive]}>
+                Income
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           <Text style={styles.label}>Project</Text>
           {files.length > 0 ? (
@@ -272,6 +299,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     fontSize: typography.sizes.base,
+    color: colors.textPrimary,
+  },
+  typeRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  typePill: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.bgSurface,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  typePillExpenseActive: {
+    backgroundColor: colors.expenseSoft,
+    borderColor: colors.expense,
+  },
+  typePillIncomeActive: {
+    backgroundColor: colors.incomeSoft,
+    borderColor: colors.income,
+  },
+  typePillText: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.semibold,
+    color: colors.textMuted,
+  },
+  typePillTextActive: {
     color: colors.textPrimary,
   },
   pillRow: {

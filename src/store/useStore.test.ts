@@ -226,7 +226,7 @@ describe('expenses', () => {
   it('appends an expense with its note and photo', () => {
     useStore.setState({ files: [makeFile({ id: 'f1' })] });
 
-    useStore.getState().addExpense('f1', 'Coffee', 4.5, {
+    useStore.getState().addExpense('f1', 'Coffee', 4.5, 'expense', {
       note: 'with the team',
       photoUri: 'file:///c.jpg',
     });
@@ -234,15 +234,36 @@ describe('expenses', () => {
     const [e] = useStore.getState().getFile('f1')!.expenses;
     expect(e.particular).toBe('Coffee');
     expect(e.amount).toBe(4.5);
+    expect(e.type).toBe('expense');
     expect(e.note).toBe('with the team');
     expect(e.photoUri).toBe('file:///c.jpg');
+  });
+
+  it('appends an income entry', () => {
+    useStore.setState({ files: [makeFile({ id: 'f1' })] });
+
+    useStore.getState().addExpense('f1', 'Freelance payment', 500, 'income');
+
+    const [e] = useStore.getState().getFile('f1')!.expenses;
+    expect(e.type).toBe('income');
+  });
+
+  it('updateExpense can change an entry from expense to income', () => {
+    useStore.setState({ files: [makeFile({ id: 'f1' })] });
+    useStore.getState().addExpense('f1', 'Refund', 50, 'expense');
+    const [added] = useStore.getState().getFile('f1')!.expenses;
+
+    useStore.getState().updateExpense('f1', added.id, 'Refund', 50, 'income');
+
+    const [updated] = useStore.getState().getFile('f1')!.expenses;
+    expect(updated.type).toBe('income');
   });
 
   it('removes only the targeted expense', () => {
     useStore.setState({ files: [makeFile({ id: 'f1' })] });
     const add = useStore.getState().addExpense;
-    add('f1', 'A', 1);
-    add('f1', 'B', 2);
+    add('f1', 'A', 1, 'expense');
+    add('f1', 'B', 2, 'expense');
     const [first] = useStore.getState().getFile('f1')!.expenses;
 
     useStore.getState().deleteExpense('f1', first.id);

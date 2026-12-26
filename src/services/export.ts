@@ -5,7 +5,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
 import JSZip from 'jszip';
 import { Currency, Expense, ExpenseFile } from '../types';
-import { formatCurrency, fileTotal, formatDate, formatDateTime } from '../utils/helpers';
+import { formatCurrency, formatSignedAmount, fileTotals, formatDate, formatDateTime } from '../utils/helpers';
 import { loadDownloadDir, saveDownloadDir, clearDownloadDir } from './storage';
 
 type CurrencyFormat = Pick<Currency, 'symbol' | 'locale'>;
@@ -114,6 +114,7 @@ function buildHtml(
       const photoRow = photoSrc
         ? `<img class="attachment" src="${photoSrc}" />`
         : '';
+      const amountClass = e.type === 'income' ? 'amount income' : 'amount';
       return `
         <tr>
           <td>${sno}</td>
@@ -122,11 +123,40 @@ function buildHtml(
             ${noteRow}
             ${photoRow}
           </td>
-          <td class="amount">${formatCurrency(e.amount, currency)}</td>
+          <td class="${amountClass}">${formatSignedAmount(e.amount, e.type, currency)}</td>
           <td class="datetime">${formatDateTime(e.createdAt)}</td>
         </tr>`;
     })
     .join('');
+
+  const totals = fileTotals(file.expenses);
+  const hasIncome = totals.income > 0;
+  // Once the file has any income, the single "Total" row expands into an
+  // Income / Expenses / Balance breakdown; an expense-only file still shows
+  // exactly the one plain Total row it always has.
+  const totalRows = hasIncome
+    ? `
+      <tr class="total">
+        <td colspan="2">Income</td>
+        <td class="amount income">${formatCurrency(totals.income, currency)}</td>
+        <td></td>
+      </tr>
+      <tr class="total">
+        <td colspan="2">Expenses</td>
+        <td class="amount">${formatCurrency(totals.expense, currency)}</td>
+        <td></td>
+      </tr>
+      <tr class="total balance">
+        <td colspan="2">Balance</td>
+        <td class="amount ${totals.balance >= 0 ? 'income' : ''}">${formatCurrency(totals.balance, currency)}</td>
+        <td></td>
+      </tr>`
+    : `
+      <tr class="total">
+        <td colspan="2">Total</td>
+        <td class="amount">${formatCurrency(totals.expense, currency)}</td>
+        <td></td>
+      </tr>`;
 
   return `<!DOCTYPE html>
 <html>
@@ -141,18 +171,20 @@ function buildHtml(
     th { background: #F2F2F7; padding: 10px 14px; text-align: left; font-size: 11px; color: #787776; text-transform: uppercase; letter-spacing: 0.5px; }
     td { padding: 11px 14px; border-bottom: 1px solid rgba(60,60,67,0.1); font-size: 14px; vertical-align: top; }
     .amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .amount.income { color: #1DA35C; }
     .datetime { font-size: 12px; color: #555; white-space: nowrap; }
     .particular { font-weight: 500; }
     .note { font-size: 12px; color: #6e6e73; margin-top: 4px; font-style: italic; line-height: 1.4; }
     .attachment { display: block; max-width: 140px; max-height: 140px; margin-top: 6px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.1); }
     .total td { font-weight: 600; background: #F9F9F9; font-size: 15px; }
+    .total.balance td { border-top: 1px solid rgba(60,60,67,0.2); }
     th:nth-child(1), td:nth-child(1) { width: 48px; }
     th:last-child, td:last-child { width: 160px; }
   </style>
 </head>
 <body>
   <h1>${escapeHtml(file.name)}</h1>
-  <p class="meta">${file.expenses.length} expense${file.expenses.length !== 1 ? 's' : ''} &nbsp;·&nbsp; Generated ${formatDate(new Date().toISOString())}</p>
+  <p class="meta">${file.expenses.length} ${file.expenses.length !== 1 ? 'entries' : 'entry'} &nbsp;·&nbsp; Generated ${formatDate(new Date().toISOString())}</p>
   <table>
     <thead>
       <tr>
@@ -164,11 +196,7 @@ function buildHtml(
     </thead>
     <tbody>
       ${rows}
-      <tr class="total">
-        <td colspan="2">Total</td>
-        <td class="amount">${formatCurrency(fileTotal(file.expenses), currency)}</td>
-        <td></td>
-      </tr>
+      ${totalRows}
     </tbody>
   </table>
 </body>

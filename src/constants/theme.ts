@@ -24,6 +24,14 @@ export const colors = {
   toolGreenSoft: '#EAFBF1',
   toolAmber: '#C17D0A',
   toolAmberSoft: '#FFF7E6',
+
+  // Entry-type colors — shared by the amount text, the add-row type toggle,
+  // totals, and PDF export, wherever an entry's income/expense sign needs
+  // to be visible at a glance.
+  income: '#1DA35C',
+  incomeSoft: '#EAFBF1',
+  expense: '#C0392B',
+  expenseSoft: '#FFF1F0',
 } as const;
 
 // Reusable elevation presets — a soft, consistent "lift" for primary buttons

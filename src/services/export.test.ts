@@ -177,3 +177,40 @@ describe('exportToPDF — attached photos', () => {
     expect(html).not.toContain('<img');
   });
 });
+
+describe('exportToPDF — income tracking', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    printToFileAsync.mockResolvedValue({ uri: 'file:///cache/out.pdf' });
+  });
+
+  it('keeps the single plain Total row for an expense-only file, unchanged', async () => {
+    await exportToPDF(makeFile());
+
+    const html = printToFileAsync.mock.calls[0][0].html as string;
+    expect(html).toContain('>Total<');
+    expect(html).not.toContain('>Income<');
+    expect(html).not.toContain('>Balance<');
+  });
+
+  it('shows an Income/Expenses/Balance breakdown once the file has any income', async () => {
+    const file: ExpenseFile = {
+      id: 'f1', name: 'Freelance', createdAt: '', updatedAt: '',
+      expenses: [
+        { id: 'e1', particular: 'Client payment', amount: 500, type: 'income', createdAt: '2026-06-01T10:00:00Z' },
+        { id: 'e2', particular: 'Software', amount: 200, type: 'expense', createdAt: '2026-06-02T10:00:00Z' },
+      ],
+    };
+
+    await exportToPDF(file);
+
+    const html = printToFileAsync.mock.calls[0][0].html as string;
+    expect(html).toContain('>Income<');
+    expect(html).toContain('>Expenses<');
+    expect(html).toContain('>Balance<');
+    expect(html).not.toContain('>Total<');
+    // Income row shows the + sign on the per-entry amount too.
+    expect(html).toContain('+₹500.00');
+    expect(html).toContain('−₹200.00');
+  });
+});

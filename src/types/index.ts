@@ -1,8 +1,13 @@
+export type EntryType = 'expense' | 'income';
+
 export interface Expense {
   id: string;
   particular: string;
   amount: number;
   createdAt: string;
+  /** 'expense' (default) or 'income'. Absent on entries saved before income
+   *  tracking existed — every read site treats a missing type as 'expense'. */
+  type?: EntryType;
   note?: string;
   photoUri?: string;
 }

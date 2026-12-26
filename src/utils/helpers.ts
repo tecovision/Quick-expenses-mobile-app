@@ -1,4 +1,4 @@
-import { Currency } from '../types';
+import { Currency, EntryType } from '../types';
 
 export function uid(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -56,10 +56,50 @@ export function formatCurrency(
   }
 }
 
-export function fileTotal(expenses: { amount: number }[]): number {
-  // Round the running sum so accumulated float drift (0.1 + 0.2 …) never
-  // leaks a third decimal into totals shown on screen or written to exports.
-  return roundMoney(expenses.reduce((sum, e) => sum + e.amount, 0));
+export interface FileTotals {
+  income: number;
+  expense: number;
+  /** income - expense. */
+  balance: number;
+}
+
+/**
+ * Income/expense/net-balance breakdown for a list of entries. An entry with
+ * no `type` (saved before income tracking existed) is treated as an expense.
+ * Each figure is rounded so accumulated float drift (0.1 + 0.2 …) never
+ * leaks a third decimal into totals shown on screen or written to exports.
+ */
+export function fileTotals(expenses: { amount: number; type?: EntryType }[]): FileTotals {
+  let income = 0;
+  let expense = 0;
+  for (const e of expenses) {
+    if (e.type === 'income') income += e.amount;
+    else expense += e.amount;
+  }
+  income = roundMoney(income);
+  expense = roundMoney(expense);
+  return { income, expense, balance: roundMoney(income - expense) };
+}
+
+/**
+ * The one headline number for a file: once it has any income entries, the
+ * net balance (income - expense); otherwise the plain expense total, so a
+ * file nobody's used income tracking in still shows exactly the positive
+ * "total spent" figure it always has.
+ */
+export function fileHeadlineTotal(expenses: { amount: number; type?: EntryType }[]): number {
+  const t = fileTotals(expenses);
+  return t.income > 0 ? t.balance : t.expense;
+}
+
+/** "+₹500.00" for income, "−₹200.00" for expense (or no type → expense). */
+export function formatSignedAmount(
+  amount: number,
+  type: EntryType | undefined,
+  currency?: Pick<Currency, 'symbol' | 'locale'>,
+): string {
+  const sign = type === 'income' ? '+' : '−';
+  return `${sign}${formatCurrency(amount, currency)}`;
 }
 
 export function formatDate(isoString: string): string {

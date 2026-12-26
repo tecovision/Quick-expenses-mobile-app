@@ -88,7 +88,7 @@ actually publish.
 
 ```bash
 npm run type-check     # must pass
-npm test               # must pass (101 tests)
+npm test               # must pass (111 tests)
 npx expo-doctor        # must be 21/21
 ```
 
@@ -223,13 +223,14 @@ Take screenshots on your phone (Power + Volume Down) of: the file list, a file
 with entries, the note/photo entry, the export dialog, and the Tools hub.
 
 **Short description:**
-> Fast, private expense tracking. No account, no cloud — your data stays on your phone.
+> Fast, private expense and income tracking. No account, no cloud — your data stays on your phone.
 
 **Full description:**
-> QuickExpenses is a straightforward expense tracker built for speed and privacy. Create files for trips, projects, or months, and add entries in seconds from a single row — description, amount, an optional note, and a receipt photo.
+> QuickExpenses is a straightforward expense and income tracker built for speed and privacy. Create files for trips, projects, or months, and add entries in seconds from a single row — description, amount, an optional note, and a receipt photo. A quick tap marks any entry as money in or money out, so income and expenses live side by side in the same file with a running balance.
 >
 > Everything stays on your device. There's no account to create, no cloud sync, and no ads. When you need to hand something over, export any file as a PDF, or bundle every file into a single ZIP.
 >
+> • Track both income and expenses in the same file, with a running balance
 > • Table view with running totals
 > • Attach receipt photos, pinch to zoom — included in the exported PDF
 > • Optional notes on any entry
@@ -362,6 +363,25 @@ on a device. Walk these on at least two different phones:
       both → it moves into a "Favorites" section at the top of the home
       screen; un-starring moves it back down. With zero favorites, no
       section headers show at all (unchanged from before)
+- [ ] **Income tracking**: in a file, the small +/− toggle between
+      description and amount defaults to expense ("−") → tap it to flip to
+      income ("+", green). Add one of each → the row amounts show the sign
+      and color, the in-table total expands into Income / Expenses /
+      Balance (balance green if ≥ 0, red if negative), and the file-list
+      card shows that same balance instead of a plain total
+- [ ] **Income tracking — existing data**: a file with only expenses (added
+      before this feature, or added since without ever touching the
+      toggle) still shows the single plain **TOTAL** row exactly as before
+      — the breakdown only appears once a file has at least one income
+      entry
+- [ ] **Income tracking — edit**: long-press (or tap the pencil on) an
+      existing entry → the Expense/Income pills in the edit sheet reflect
+      what it actually is → switching it and saving updates the row and
+      the totals
+- [ ] **Income tracking — export**: a file with both types → the exported
+      PDF shows a signed, colored amount per row and an Income/Expenses/
+      Balance breakdown instead of one Total line; an expense-only file's
+      PDF is unchanged
 - [ ] **First-run notice**: fresh install → the "Your data stays with you"
       screen shows first, its Privacy Policy / Terms links open in the browser,
       **Got it** dismisses it, then the currency picker appears. It does not
@@ -548,3 +568,14 @@ design again.
   in `src/services/export.ts`) — PDF only now, by request. If it's ever
   wanted back, the removed functions' logic is in git history (see the
   commit that deleted them), not worth resurrecting speculatively.
+- **Income tracking is a flat type, not a category system.** Every entry is
+  just 'expense' or 'income' (`src/types/index.ts` → `EntryType`) — there's
+  no sub-categorization (salary vs. freelance vs. refund, etc.) and no
+  budgets/limits. Intentionally minimal for now; adding real categories
+  would be a much bigger, separate feature (its own picker UI, its own
+  per-category totals and exports) rather than an extension of this one.
+  `type` is optional on `Expense` specifically so every entry saved before
+  this feature existed keeps loading and displaying exactly as it did —
+  no migration step, no re-save-on-load; every read site treats a missing
+  `type` as `'expense'` (see `fileTotals`/`fileHeadlineTotal` in
+  `src/utils/helpers.ts`).

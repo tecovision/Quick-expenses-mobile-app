@@ -30,7 +30,7 @@ import { CalculatorSheet } from '@/components/CalculatorSheet';
 import { colors, typography, spacing, radius, layout } from '@/constants/theme';
 import {
   formatDateTime,
-  fileTotal,
+  fileTotals,
   parseAmount,
   MAX_FILE_NAME_LENGTH,
   MAX_PARTICULAR_LENGTH,
@@ -41,7 +41,7 @@ import { exportToPDF, downloadPDF, openSavedFile } from '@/services/export';
 import { deleteAttachment } from '@/services/attachments';
 import { pickPhoto, PhotoSource } from '@/services/photoPicker';
 import { captureError } from '@/services/monitoring';
-import { Expense } from '@/types';
+import { Expense, EntryType } from '@/types';
 
 // LayoutAnimation needs to be opted-in on old-architecture Android.
 if (
@@ -69,7 +69,7 @@ interface RowProps {
   index: number;
   onEdit: (e: Expense) => void;
   onDelete: (id: string, name: string) => void;
-  formatAmount: (n: number) => string;
+  formatSignedAmount: (n: number, type?: EntryType) => string;
 }
 
 const SwipeRow = React.memo(function SwipeRow({
@@ -77,7 +77,7 @@ const SwipeRow = React.memo(function SwipeRow({
   index,
   onEdit,
   onDelete,
-  formatAmount,
+  formatSignedAmount,
 }: RowProps) {
   const translateX = useRef(new Animated.Value(0)).current;
   const isOpen = useRef(false);
@@ -154,13 +154,17 @@ const SwipeRow = React.memo(function SwipeRow({
           <View style={styles.colDivider} />
 
           <Text
-            style={[styles.amountText, { width: COL_AMOUNT }]}
+            style={[
+              styles.amountText,
+              { width: COL_AMOUNT },
+              expense.type === 'income' ? styles.amountIncome : styles.amountExpense,
+            ]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.8}
             maxFontSizeMultiplier={TABLE_FONT_CAP}
           >
-            {formatAmount(expense.amount)}
+            {formatSignedAmount(expense.amount, expense.type)}
           </Text>
 
           <TouchableOpacity
@@ -196,11 +200,12 @@ export default function FileScreen() {
   const addExpense    = useStore(s => s.addExpense);
   const updateExpense = useStore(s => s.updateExpense);
   const deleteExpense = useStore(s => s.deleteExpense);
-  const { currency, formatAmount } = useCurrency();
+  const { currency, formatAmount, formatSignedAmount } = useCurrency();
   const insets = useSafeAreaInsets();
 
   const [particular, setParticular] = useState('');
   const [amount, setAmount]         = useState('');
+  const [entryType, setEntryType]   = useState<EntryType>('expense');
   const [note, setNote]             = useState('');
   const [photoUri, setPhotoUri]     = useState<string | null>(null);
   const [extrasOpen, setExtrasOpen] = useState(false);
@@ -371,8 +376,8 @@ export default function FileScreen() {
     );
   }
 
-  const total      = fileTotal(file.expenses);
-  const subtotal   = fileTotal(filteredExpenses);
+  const totals     = fileTotals(file.expenses);
+  const subtotals  = fileTotals(filteredExpenses);
   const isSearching = searchQuery.trim().length > 0;
   const exportFile  = isSearching
     ? { ...file, name: `${file.name} — ${searchQuery}`, expenses: filteredExpenses }
@@ -380,12 +385,13 @@ export default function FileScreen() {
 
   // ── Handlers ──────────────────────────────────────────────────
   const commitAdd = (trimmed: string, parsed: number) => {
-    addExpense(file.id, trimmed, parsed, {
+    addExpense(file.id, trimmed, parsed, entryType, {
       note:     note.trim() || undefined,
       photoUri: photoUri || undefined,
     });
     setParticular('');
     setAmount('');
+    setEntryType('expense');
     setNote('');
     setPhotoUri(null);
     setExtrasOpen(false);
@@ -472,10 +478,11 @@ export default function FileScreen() {
   const handleEditSave = (
     p: string,
     a: number,
+    type: EntryType,
     extras: { note?: string; photoUri?: string }
   ) => {
     if (!editingExpense) return;
-    updateExpense(file.id, editingExpense.id, p, a, extras);
+    updateExpense(file.id, editingExpense.id, p, a, type, extras);
     setEditingExpense(null);
   };
 
@@ -502,8 +509,8 @@ export default function FileScreen() {
     const target = isSearching ? filteredExpenses : file.expenses;
     if (target.length === 0) {
       Alert.alert(
-        'No Expenses',
-        isSearching ? `No results for "${searchQuery}" to export.` : 'Add at least one expense first.'
+        'No Entries',
+        isSearching ? `No results for "${searchQuery}" to export.` : 'Add at least one entry first.'
       );
       return false;
     }
@@ -723,28 +730,63 @@ export default function FileScreen() {
                 index={expenseIndexMap.get(expense.id) ?? 0}
                 onEdit={handleEditOpen}
                 onDelete={handleDelete}
-                formatAmount={formatAmount}
+                formatSignedAmount={formatSignedAmount}
               />
             ))}
           </ScrollView>
 
-          {/* Grand Total row — lives inside the table card, above the input row */}
+          {/* Grand Total row — lives inside the table card, above the input row.
+              Once the file has any income, this expands into a three-line
+              Income / Expenses / Balance breakdown instead of one figure —
+              a file nobody's used income tracking in still shows exactly
+              the plain "TOTAL: spent" row it always has. */}
           {!isSearching && file.expenses.length > 0 && (
-            <View style={styles.tableTotalRow}>
-              <View style={{ width: COL_NO }} />
-              <View style={styles.colDivider} />
-              <Text style={[styles.tableTotalLabel, styles.grow]}>TOTAL</Text>
-              <View style={styles.colDivider} />
-              <Text
-                style={styles.tableTotalAmount}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-              >
-                {formatAmount(total)}
-              </Text>
-              <View style={{ width: COL_PENCIL + COL_DELETE }} />
-            </View>
+            totals.income > 0 ? (
+              <View style={styles.tableTotalBreakdown}>
+                <View style={styles.tableTotalBreakdownRow}>
+                  <Text style={styles.tableTotalBreakdownLabel}>Income</Text>
+                  <Text style={[styles.tableTotalBreakdownAmount, styles.amountIncome]}>
+                    +{formatAmount(totals.income)}
+                  </Text>
+                </View>
+                <View style={styles.tableTotalBreakdownRow}>
+                  <Text style={styles.tableTotalBreakdownLabel}>Expenses</Text>
+                  <Text style={styles.tableTotalBreakdownAmount}>
+                    −{formatAmount(totals.expense)}
+                  </Text>
+                </View>
+                <View style={[styles.tableTotalBreakdownRow, styles.tableTotalBalanceRow]}>
+                  <Text style={styles.tableTotalLabel}>BALANCE</Text>
+                  <Text
+                    style={[
+                      styles.tableTotalAmount,
+                      totals.balance >= 0 ? styles.amountIncome : styles.amountNegativeBalance,
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                  >
+                    {formatAmount(totals.balance)}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <View style={styles.tableTotalRow}>
+                <View style={{ width: COL_NO }} />
+                <View style={styles.colDivider} />
+                <Text style={[styles.tableTotalLabel, styles.grow]}>TOTAL</Text>
+                <View style={styles.colDivider} />
+                <Text
+                  style={styles.tableTotalAmount}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {formatAmount(totals.expense)}
+                </Text>
+                <View style={{ width: COL_PENCIL + COL_DELETE }} />
+              </View>
+            )
           )}
 
           {/* Fixed blue input row — always visible at the bottom of the card */}
@@ -773,6 +815,23 @@ export default function FileScreen() {
                 numberOfLines={1}
                 multiline={false}
               />
+
+              {/* Expense/Income toggle — a quick tap flips which this entry
+                  is; defaults to expense (still the common case) and resets
+                  after each add, same as note/photo. */}
+              <TouchableOpacity
+                style={[styles.typeToggle, entryType === 'income' && styles.typeToggleIncome]}
+                onPress={() => setEntryType(t => t === 'expense' ? 'income' : 'expense')}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  entryType === 'income'
+                    ? 'Income entry — tap to switch to expense'
+                    : 'Expense entry — tap to switch to income'
+                }
+              >
+                <Text style={styles.typeToggleText}>{entryType === 'income' ? '+' : '−'}</Text>
+              </TouchableOpacity>
 
               <TextInput
                 ref={amountRef}
@@ -911,7 +970,15 @@ export default function FileScreen() {
                 {filteredExpenses.length} result{filteredExpenses.length !== 1 ? 's' : ''} for "{searchQuery}"
               </Text>
             </View>
-            <Text style={styles.subtotalAmount}>{formatAmount(subtotal)}</Text>
+            <Text
+              style={[
+                styles.subtotalAmount,
+                subtotals.income > 0 &&
+                  (subtotals.balance >= 0 ? styles.amountIncome : styles.amountNegativeBalance),
+              ]}
+            >
+              {formatAmount(subtotals.income > 0 ? subtotals.balance : subtotals.expense)}
+            </Text>
           </View>
         )}
 
@@ -1138,10 +1205,11 @@ const styles = StyleSheet.create({
   amountText: {
     fontSize: typography.sizes.base,
     fontWeight: typography.weights.semibold,
-    color: colors.textPrimary,
     textAlign: 'right',
     paddingHorizontal: spacing.xs,
   },
+  amountIncome: { color: colors.income },
+  amountExpense: { color: colors.textPrimary },
   actionBtn: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -1193,6 +1261,38 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     paddingLeft: spacing.sm,
   },
+  amountNegativeBalance: { color: colors.expense },
+
+  // ── In-table Income/Expenses/Balance breakdown (replaces the single
+  // TOTAL row once a file has any income) ──────────────────────────
+  tableTotalBreakdown: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.bgSurface,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
+    gap: 2,
+  },
+  tableTotalBreakdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  tableTotalBreakdownLabel: {
+    fontSize: typography.sizes.xs,
+    color: colors.textMuted,
+  },
+  tableTotalBreakdownAmount: {
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.medium,
+    color: colors.textMuted,
+  },
+  tableTotalBalanceRow: {
+    marginTop: 2,
+    paddingTop: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderLight,
+  },
 
   // ── Input row — fixed below ScrollView ───────────────────
   // Minimal by design: no internal dividers chopping it into segments, just
@@ -1219,6 +1319,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   amountInput: { textAlign: 'right' },
+
+  // Expense/Income toggle — sits between description and amount.
+  typeToggle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  typeToggleIncome: {
+    backgroundColor: colors.income,
+  },
+  typeToggleText: {
+    fontSize: typography.sizes.base,
+    fontWeight: typography.weights.bold,
+    color: colors.white,
+  },
 
   // Trailing "+" icon — opens note, photo and calculator together.
   inputClusterBtn: {

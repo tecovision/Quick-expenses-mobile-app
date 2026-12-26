@@ -1,4 +1,5 @@
 import { parseAmount } from './helpers';
+import { EntryType } from '../types';
 
 export interface ParsedReceipt {
   /** Rounded, validated amount, or null if none could be found/parsed. */
@@ -7,6 +8,9 @@ export interface ParsedReceipt {
   particular: string;
   /** The full, unmodified shared text, kept as the expense's note. */
   note: string;
+  /** 'expense' for "paid to", 'income' for "received from", null if neither
+   *  matched (caller should default to 'expense' but let the user pick). */
+  type: EntryType | null;
 }
 
 // Matches "₹500", "Rs. 500", "Rs 500", "INR 500", with optional thousands
@@ -37,13 +41,16 @@ export function parseSharedReceipt(raw: string): ParsedReceipt {
   const amount = amountMatch ? parseAmount(amountMatch[1].replace(/,/g, '')) : null;
 
   let particular = '';
+  let type: EntryType | null = null;
   const paidTo = text.match(PAID_TO_PATTERN);
   const receivedFrom = text.match(RECEIVED_FROM_PATTERN);
   if (paidTo) {
     particular = `Paid to ${paidTo[1].trim()}`;
+    type = 'expense';
   } else if (receivedFrom) {
     particular = `Received from ${receivedFrom[1].trim()}`;
+    type = 'income';
   }
 
-  return { amount, particular, note: text };
+  return { amount, particular, note: text, type };
 }
