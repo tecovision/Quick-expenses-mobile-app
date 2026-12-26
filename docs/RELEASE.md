@@ -318,14 +318,20 @@ on a device. Walk these on at least two different phones:
       sheet closes. The close (X) button dismisses it without using an amount.
       Also check **Calculator** from the Tools hub still works identically
       (shared keypad component)
-- [ ] **Shared-receipt import**: from PhonePe (or any app), share a payment's
-      text receipt to QuickExpenses → the app opens straight to Import Receipt
-      with the amount and a "Paid to X" / "Received from X" description
-      pre-filled when the text contains them (blank/editable otherwise), the
-      full shared text shown as the note, and a project picker defaulting to
-      the most recently used project. **Save** adds it to the chosen project;
-      **Discard** (X) drops it. With zero projects, a "name a new project"
-      field appears instead of the picker, and Save creates it first. Needs a
+- [ ] **Shared-receipt import — image** (the real PhonePe format): from
+      PhonePe (or any app), share a payment's receipt image/screenshot to
+      QuickExpenses → the app opens straight to Import Receipt with the
+      image shown as the draft's photo (tap to view full screen), amount
+      and description left blank for you to fill in (no OCR — see Known
+      gaps), and a project picker defaulting to the most recently used
+      project. **Save** adds it, photo included; **Discard** (X) drops it
+      and deletes the copied photo. Also check backing out with the
+      hardware back button cleans up the photo the same way
+- [ ] **Shared-receipt import — text**: share plain text (e.g. to yourself
+      via Notes/Messages, formatted like "You paid ₹500 to X") → amount and
+      a "Paid to X" / "Received from X" description pre-fill, the full text
+      shows as the note. With zero projects, a "name a new project" field
+      appears instead of the picker, and Save creates it first. Needs a
       dev-client/EAS build, not plain Expo Go — see Known gaps.
 - [ ] **Permanently deny** camera in system settings → confirm the "Open
       Settings" path appears
@@ -523,15 +529,21 @@ design again.
   Registering as an Android Share-sheet target requires an intent-filter in
   `AndroidManifest.xml`, which Expo Go can't do — this feature is invisible
   (QuickExpenses won't appear in any app's Share sheet at all) until tested
-  from a dev-client or EAS build, same as notifications/App Lock above. Only
-  `text/*` shares are registered (`androidIntentFilters` in `app.json`); the
-  iOS share extension is disabled (`disableIOS: true`) since this app isn't
-  shipping to iOS. The parser (`src/utils/receiptParser.ts`) looks for a
-  ₹/Rs./INR amount and a "paid to"/"received from" name using regex, not a
-  payment-app SDK — if PhonePe (or whichever app) changes its shared-text
-  wording, matching may degrade gracefully to "amount found, description
-  blank" rather than fail outright, since the user always confirms a draft
-  before anything is saved.
+  from a dev-client or EAS build, same as notifications/App Lock above.
+  `text/*` and `image/*` shares are both registered
+  (`androidIntentFilters` in `app.json`); the iOS share extension is
+  disabled (`disableIOS: true`) since this app isn't shipping to iOS.
+  **PhonePe's actual "Share receipt" format is an image** (a screenshot),
+  not text — confirmed on-device after initially assuming text based on
+  secondhand description. For an image share, the photo is attached to the
+  draft with amount/description left blank (no OCR — adding one would mean
+  a new, heavier dependency for a "read the numbers off a photo" need that
+  isn't validated yet). The text parser
+  (`src/utils/receiptParser.ts`, regex-based amount + "paid to"/"received
+  from" name, no payment-app SDK) still runs for apps that *do* share
+  plain text, and degrades gracefully to "amount found, description blank"
+  if the wording doesn't match, since the user always confirms a draft
+  before anything is saved either way.
 - **CSV/Excel export was removed** (previously `exportToCSV`/`downloadCSV`
   in `src/services/export.ts`) — PDF only now, by request. If it's ever
   wanted back, the removed functions' logic is in git history (see the

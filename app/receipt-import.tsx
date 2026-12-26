@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -16,15 +17,18 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStore } from '@/store/useStore';
 import { IconButton } from '@/components/IconButton';
 import { Button } from '@/components/Button';
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { colors, typography, spacing, radius, layout } from '@/constants/theme';
 import { parseAmount, MAX_PARTICULAR_LENGTH, MAX_NOTE_LENGTH } from '@/utils/helpers';
 import { parseSharedReceipt } from '@/utils/receiptParser';
+import { persistAttachment, deleteAttachment } from '@/services/attachments';
 
 /**
- * Landed on whenever another app (PhonePe's "Share receipt", or anything
- * else that shares plain text) hands content to QuickExpenses. Shows a
- * draft expense parsed from that text — amount and description pre-filled
- * where recognizable, always editable, never saved without confirmation.
+ * Landed on whenever another app hands content to QuickExpenses via Share —
+ * PhonePe and most UPI apps share a receipt as an *image* (a screenshot),
+ * not text, so that's attached as the draft's photo with nothing else
+ * pre-filled; a plain-text share still gets amount/description parsed.
+ * Either way: always editable, never saved without confirmation.
  */
 export default function ReceiptImportScreen() {
   const { shareIntent, resetShareIntent } = useShareIntentContext();
@@ -35,11 +39,14 @@ export default function ReceiptImportScreen() {
   const [particular, setParticular] = useState('');
   const [amount, setAmount]         = useState('');
   const [note, setNote]             = useState('');
+  const [photoUri, setPhotoUri]     = useState<string | null>(null);
+  const [viewerUri, setViewerUri]   = useState<string | null>(null);
   const [fileId, setFileId]         = useState<string | null>(null);
   const [newProjectName, setNewProjectName] = useState('');
   const [error, setError]           = useState('');
 
   const sharedText = shareIntent?.text ?? '';
+  const sharedImage = shareIntent?.files?.find((f) => f.mimeType?.startsWith('image/')) ?? null;
 
   // Re-parse whenever the shared text actually changes (covers a second
   // share arriving while this screen is already open).
@@ -51,6 +58,37 @@ export default function ReceiptImportScreen() {
     setError('');
   }, [sharedText]);
 
+  // A shared image (PhonePe's actual format) gets copied into the app's own
+  // storage — same as attaching a photo any other way — and offered as the
+  // draft's photo. There's no OCR, so amount/description stay whatever the
+  // text parse above found (usually blank for an image-only share).
+  useEffect(() => {
+    let cancelled = false;
+    if (sharedImage?.path) {
+      persistAttachment(sharedImage.path).then((uri) => {
+        if (!cancelled) setPhotoUri(uri);
+      });
+    } else {
+      setPhotoUri(null);
+    }
+    return () => { cancelled = true; };
+  }, [sharedImage?.path]);
+
+  // Clean up an attached-but-never-saved photo if the screen is left some
+  // other way than Discard/Save (e.g. the hardware back button).
+  const photoUriRef = useRef<string | null>(null);
+  useEffect(() => { photoUriRef.current = photoUri; }, [photoUri]);
+  useEffect(() => {
+    return () => {
+      const draft = photoUriRef.current;
+      if (!draft) return;
+      const alreadySaved = useStore.getState().files.some((f) =>
+        f.expenses.some((e) => e.photoUri === draft)
+      );
+      if (!alreadySaved) deleteAttachment(draft);
+    };
+  }, []);
+
   // Default to whichever project was touched most recently.
   useEffect(() => {
     if (fileId && files.some((f) => f.id === fileId)) return;
@@ -61,6 +99,7 @@ export default function ReceiptImportScreen() {
   }, [files, fileId]);
 
   const discard = () => {
+    if (photoUri) deleteAttachment(photoUri);
     resetShareIntent();
     router.replace('/');
   };
@@ -82,6 +121,7 @@ export default function ReceiptImportScreen() {
 
     addExpense(targetId, trimmed || 'Shared receipt', parsedAmount, {
       note: note.trim().slice(0, MAX_NOTE_LENGTH) || undefined,
+      photoUri: photoUri || undefined,
     });
     resetShareIntent();
     router.replace(`/file/${targetId}`);
@@ -157,15 +197,26 @@ export default function ReceiptImportScreen() {
             />
           )}
 
-          <View style={styles.noteLabelRow}>
-            <Text style={styles.label}>Original shared text</Text>
-          </View>
-          <View style={styles.noteBox}>
-            <Ionicons name="document-text-outline" size={14} color={colors.textMuted} />
-            <Text style={styles.noteText} numberOfLines={6}>
-              {sharedText || '(no text was shared)'}
-            </Text>
-          </View>
+          {photoUri && (
+            <>
+              <Text style={styles.label}>Photo</Text>
+              <TouchableOpacity onPress={() => setViewerUri(photoUri)} activeOpacity={0.85}>
+                <Image source={{ uri: photoUri }} style={styles.photo} />
+              </TouchableOpacity>
+            </>
+          )}
+
+          {sharedText ? (
+            <>
+              <View style={styles.noteLabelRow}>
+                <Text style={styles.label}>Original shared text</Text>
+              </View>
+              <View style={styles.noteBox}>
+                <Ionicons name="document-text-outline" size={14} color={colors.textMuted} />
+                <Text style={styles.noteText} numberOfLines={6}>{sharedText}</Text>
+              </View>
+            </>
+          ) : null}
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -175,6 +226,8 @@ export default function ReceiptImportScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <PhotoViewer uri={viewerUri} onClose={() => setViewerUri(null)} />
     </SafeAreaView>
   );
 }
@@ -244,6 +297,12 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   pillTextActive: { color: colors.accent, fontWeight: typography.weights.semibold },
+  photo: {
+    width: '100%',
+    height: 180,
+    borderRadius: radius.md,
+    backgroundColor: colors.bgSurface,
+  },
   noteLabelRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
