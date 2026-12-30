@@ -9,10 +9,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useShareIntentContext } from 'expo-share-intent';
+import { recognizeText } from 'expo-mlkit-ocr';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStore } from '@/store/useStore';
 import { IconButton } from '@/components/IconButton';
@@ -27,9 +29,10 @@ import { EntryType } from '@/types';
 /**
  * Landed on whenever another app hands content to QuickExpenses via Share —
  * PhonePe and most UPI apps share a receipt as an *image* (a screenshot),
- * not text, so that's attached as the draft's photo with nothing else
- * pre-filled; a plain-text share still gets amount/description parsed.
- * Either way: always editable, never saved without confirmation.
+ * not text. That image is OCR'd on-device (expo-mlkit-ocr, no network
+ * call) and the recognized text is run through the same parser used for a
+ * plain-text share, so amount/description pre-fill either way. A plain-text
+ * share skips OCR entirely and gets parsed immediately.
  */
 export default function ReceiptImportScreen() {
   const { shareIntent, resetShareIntent } = useShareIntentContext();
@@ -46,13 +49,25 @@ export default function ReceiptImportScreen() {
   const [fileId, setFileId]         = useState<string | null>(null);
   const [newProjectName, setNewProjectName] = useState('');
   const [error, setError]           = useState('');
+  const [ocrRunning, setOcrRunning] = useState(false);
 
   const sharedText = shareIntent?.text ?? '';
   const sharedImage = shareIntent?.files?.find((f) => f.mimeType?.startsWith('image/')) ?? null;
 
+  // Mirrors so the async OCR callback below can check "has the user already
+  // started typing" without a stale closure over the state at effect-setup
+  // time — OCR takes a moment, and shouldn't clobber something the user
+  // already touched while waiting for it.
+  const particularRef = useRef('');
+  const amountRef     = useRef('');
+  const typeTouchedRef = useRef(false);
+  useEffect(() => { particularRef.current = particular; }, [particular]);
+  useEffect(() => { amountRef.current = amount; }, [amount]);
+
   // Re-parse whenever the shared text actually changes (covers a second
   // share arriving while this screen is already open).
   useEffect(() => {
+    typeTouchedRef.current = false;
     const parsed = parseSharedReceipt(sharedText);
     setParticular(parsed.particular);
     setAmount(parsed.amount !== null ? String(parsed.amount) : '');
@@ -63,8 +78,7 @@ export default function ReceiptImportScreen() {
 
   // A shared image (PhonePe's actual format) gets copied into the app's own
   // storage — same as attaching a photo any other way — and offered as the
-  // draft's photo. There's no OCR, so amount/description stay whatever the
-  // text parse above found (usually blank for an image-only share).
+  // draft's photo.
   useEffect(() => {
     let cancelled = false;
     if (sharedImage?.path) {
@@ -74,6 +88,36 @@ export default function ReceiptImportScreen() {
     } else {
       setPhotoUri(null);
     }
+    return () => { cancelled = true; };
+  }, [sharedImage?.path]);
+
+  // OCR the shared image on-device and run the recognized text through the
+  // same parser a text share uses. Only fills in particular/amount/type if
+  // the user hasn't already started typing/toggling while OCR was running —
+  // never overwrites something they've touched, and never blocks Save if
+  // OCR fails or finds nothing (fields just stay exactly as they were).
+  useEffect(() => {
+    if (!sharedImage?.path) {
+      setOcrRunning(false);
+      return;
+    }
+    typeTouchedRef.current = false;
+    let cancelled = false;
+    setOcrRunning(true);
+    recognizeText(sharedImage.path)
+      .then((result) => {
+        if (cancelled) return;
+        if (particularRef.current.trim() || amountRef.current.trim()) return;
+        const parsed = parseSharedReceipt(result.text);
+        if (parsed.particular) setParticular(parsed.particular);
+        if (parsed.amount !== null) setAmount(String(parsed.amount));
+        if (parsed.type && !typeTouchedRef.current) setType(parsed.type);
+        // Keep the recognized text for reference even when nothing matched
+        // the amount/description patterns, same as a real text share would.
+        if (result.text.trim()) setNote(result.text);
+      })
+      .catch(() => { /* OCR unavailable/failed — fields just stay editable */ })
+      .finally(() => { if (!cancelled) setOcrRunning(false); });
     return () => { cancelled = true; };
   }, [sharedImage?.path]);
 
@@ -151,6 +195,13 @@ export default function ReceiptImportScreen() {
             Shared from another app — check the details below before saving.
           </Text>
 
+          {ocrRunning && (
+            <View style={styles.ocrRow}>
+              <ActivityIndicator size="small" color={colors.accent} />
+              <Text style={styles.ocrText}>Reading the receipt…</Text>
+            </View>
+          )}
+
           <Text style={styles.label}>Description</Text>
           <TextInput
             style={styles.input}
@@ -176,7 +227,7 @@ export default function ReceiptImportScreen() {
           <View style={styles.typeRow}>
             <TouchableOpacity
               style={[styles.typePill, type === 'expense' && styles.typePillExpenseActive]}
-              onPress={() => setType('expense')}
+              onPress={() => { typeTouchedRef.current = true; setType('expense'); }}
               accessibilityRole="button"
               accessibilityLabel="Expense"
             >
@@ -186,7 +237,7 @@ export default function ReceiptImportScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.typePill, type === 'income' && styles.typePillIncomeActive]}
-              onPress={() => setType('income')}
+              onPress={() => { typeTouchedRef.current = true; setType('income'); }}
               accessibilityRole="button"
               accessibilityLabel="Income"
             >
@@ -233,14 +284,16 @@ export default function ReceiptImportScreen() {
             </>
           )}
 
-          {sharedText ? (
+          {note.trim() ? (
             <>
               <View style={styles.noteLabelRow}>
-                <Text style={styles.label}>Original shared text</Text>
+                <Text style={styles.label}>
+                  {sharedText ? 'Original shared text' : 'Text recognized from the photo'}
+                </Text>
               </View>
               <View style={styles.noteBox}>
                 <Ionicons name="document-text-outline" size={14} color={colors.textMuted} />
-                <Text style={styles.noteText} numberOfLines={6}>{sharedText}</Text>
+                <Text style={styles.noteText} numberOfLines={6}>{note}</Text>
               </View>
             </>
           ) : null}
@@ -283,6 +336,21 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.textMuted,
     marginBottom: spacing.md,
+  },
+  ocrRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  ocrText: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.medium,
+    color: colors.accent,
   },
   label: {
     fontSize: typography.sizes.xs,

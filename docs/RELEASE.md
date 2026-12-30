@@ -322,12 +322,21 @@ on a device. Walk these on at least two different phones:
 - [ ] **Shared-receipt import — image** (the real PhonePe format): from
       PhonePe (or any app), share a payment's receipt image/screenshot to
       QuickExpenses → the app opens straight to Import Receipt with the
-      image shown as the draft's photo (tap to view full screen), amount
-      and description left blank for you to fill in (no OCR — see Known
-      gaps), and a project picker defaulting to the most recently used
-      project. **Save** adds it, photo included; **Discard** (X) drops it
-      and deletes the copied photo. Also check backing out with the
-      hardware back button cleans up the photo the same way
+      image shown as the draft's photo (tap to view full screen). A brief
+      "Reading the receipt…" indicator appears while on-device OCR
+      (`expo-mlkit-ocr`, no network call) runs, then amount/description
+      pre-fill the same way a text share's would, with the recognized text
+      shown for reference. Type (Expense/Income) infers from "paid to"
+      vs. "received from" in the recognized text, same as a text share.
+      **Start typing in Description/Amount before OCR finishes** → confirm
+      it does NOT overwrite what you typed once OCR resolves. **Tap the
+      Expense/Income pill before OCR finishes** → confirm OCR fills
+      description/amount but leaves your type choice alone. A blurry/dark
+      photo OCR can't read anything from → fields just stay blank/editable,
+      same as before this feature existed — never blocks Save. **Save**
+      adds it, photo included; **Discard** (X) drops it and deletes the
+      copied photo. Also check backing out with the hardware back button
+      cleans up the photo the same way
 - [ ] **Shared-receipt import — text**: share plain text (e.g. to yourself
       via Notes/Messages, formatted like "You paid ₹500 to X") → amount and
       a "Paid to X" / "Received from X" description pre-fill, the full text
@@ -556,14 +565,22 @@ design again.
   **PhonePe's actual "Share receipt" format is an image** (a screenshot),
   not text — confirmed on-device after initially assuming text based on
   secondhand description. For an image share, the photo is attached to the
-  draft with amount/description left blank (no OCR — adding one would mean
-  a new, heavier dependency for a "read the numbers off a photo" need that
-  isn't validated yet). The text parser
+  draft, then OCR'd on-device (`expo-mlkit-ocr` — wraps Google ML Kit's
+  on-device text recognition, no network call, so this doesn't compromise
+  the app being fully offline) and the recognized text is run through the
+  exact same parser a text share uses
   (`src/utils/receiptParser.ts`, regex-based amount + "paid to"/"received
-  from" name, no payment-app SDK) still runs for apps that *do* share
-  plain text, and degrades gracefully to "amount found, description blank"
-  if the wording doesn't match, since the user always confirms a draft
-  before anything is saved either way.
+  from" name, no payment-app SDK). This is a *third* native module this
+  feature needs on top of `expo-share-intent` — same rebuild requirement
+  applies (see above). `expo-mlkit-ocr` is a small, single-maintainer
+  package (MIT, Android+iOS via ML Kit/Vision respectively, we only use
+  the Android path) — same category of dependency as `expo-share-intent`
+  itself, not an official Expo/Google package, but it's a thin wrapper
+  around Google's own on-device engine, not a reimplementation. OCR
+  degrades gracefully the same way text parsing already did: a blurry
+  photo or unrecognized wording just leaves amount/description blank for
+  the user to fill in, never blocks Save, and never overwrites anything
+  the user already typed while OCR was still running.
 - **CSV/Excel export was removed** (previously `exportToCSV`/`downloadCSV`
   in `src/services/export.ts`) — PDF only now, by request. If it's ever
   wanted back, the removed functions' logic is in git history (see the
