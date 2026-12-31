@@ -4,6 +4,7 @@ import {
   Text,
   Image,
   SectionList,
+  ScrollView,
   TouchableOpacity,
   StyleSheet,
   TextInput,
@@ -22,18 +23,21 @@ import { FileCard } from '@/components/FileCard';
 import { EmptyState } from '@/components/EmptyState';
 import { CurrencyPicker } from '@/components/CurrencyPicker';
 import { WhatsNewModal } from '@/components/WhatsNewModal';
+import { ExpenseForm } from '@/components/ExpenseForm';
 import { IconButton } from '@/components/IconButton';
 import { Button } from '@/components/Button';
 import { colors, typography, spacing, radius, shadows, layout } from '@/constants/theme';
-import { Currency } from '@/types';
+import { Currency, EntryType, ExpenseFile } from '@/types';
 import { MAX_FILE_NAME_LENGTH, daysSince } from '@/utils/helpers';
 import { loadLastSeenVersion, saveLastSeenVersion, loadLastBackupAt } from '@/services/storage';
+import { tapSuccess } from '@/utils/haptics';
 
 const BACKUP_NUDGE_AFTER_DAYS = 30;
 
 export default function HomeScreen() {
   const files           = useStore(s => s.files);
   const addFile         = useStore(s => s.addFile);
+  const addExpense      = useStore(s => s.addExpense);
   const setCurrency     = useStore(s => s.setCurrency);
   const currency        = useStore(s => s.currency);
   const showOnLaunch    = useStore(s => s.showCurrencyPickerOnLaunch);
@@ -51,6 +55,8 @@ export default function HomeScreen() {
   const [isFirstLaunch, setIsFirstLaunch]     = useState(false);
   const [showWhatsNew, setShowWhatsNew]       = useState(false);
   const [showBackupNudge, setShowBackupNudge] = useState(false);
+  const [showFilePicker, setShowFilePicker]   = useState(false);
+  const [quickAddFileId, setQuickAddFileId]   = useState<string | null>(null);
 
   const searchRef = useRef<TextInput>(null);
   const version = Constants.expoConfig?.version ?? '1.0.0';
@@ -113,6 +119,37 @@ export default function HomeScreen() {
     return out;
   }, [filtered]);
 
+  const recentFiles = useMemo(
+    () => [...files].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [files]
+  );
+
+  const openQuickAdd = () => {
+    if (files.length === 0) return;
+    if (files.length === 1) {
+      setQuickAddFileId(files[0].id);
+    } else {
+      setShowFilePicker(true);
+    }
+  };
+
+  const pickQuickAddFile = (file: ExpenseFile) => {
+    setShowFilePicker(false);
+    setQuickAddFileId(file.id);
+  };
+
+  const handleQuickAddSubmit = (
+    particular: string,
+    amount: number,
+    type: EntryType,
+    extras: { note?: string; photoUri?: string }
+  ) => {
+    if (!quickAddFileId) return;
+    tapSuccess();
+    addExpense(quickAddFileId, particular, amount, type, extras);
+    setQuickAddFileId(null);
+  };
+
   const handleCreate = () => {
     if (name.trim()) {
       addFile(name.trim());
@@ -147,6 +184,13 @@ export default function HomeScreen() {
           </Text>
         </View>
         <View style={styles.headerRight}>
+          {files.length > 0 && (
+            <IconButton
+              name="flash-outline"
+              onPress={openQuickAdd}
+              accessibilityLabel="Quick add an entry"
+            />
+          )}
           <IconButton
             name={searchOpen ? 'close-outline' : 'search-outline'}
             onPress={toggleSearch}
@@ -312,6 +356,31 @@ export default function HomeScreen() {
       {/* ── What's new ── */}
       <WhatsNewModal visible={showWhatsNew} onDismiss={() => setShowWhatsNew(false)} />
 
+      {/* ── Quick add: pick which file, when there's more than one ── */}
+      <Modal visible={showFilePicker} transparent animationType="fade" onRequestClose={() => setShowFilePicker(false)}>
+        <Pressable style={styles.overlay} onPress={() => setShowFilePicker(false)}>
+          <Pressable style={styles.pickerDialog} onPress={() => {}}>
+            <Text style={styles.dialogTitle}>Add To Which File?</Text>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {recentFiles.map((f) => (
+                <TouchableOpacity key={f.id} style={styles.pickerRow} onPress={() => pickQuickAddFile(f)} activeOpacity={0.7}>
+                  <Ionicons name="document-text-outline" size={18} color={colors.accent} />
+                  <Text style={styles.pickerRowText} numberOfLines={1}>{f.name}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* ── Quick add: the entry form itself, reused from the file screen ── */}
+      <ExpenseForm
+        visible={quickAddFileId !== null}
+        editingExpense={null}
+        onSubmit={handleQuickAddSubmit}
+        onClose={() => setQuickAddFileId(null)}
+      />
+
     </SafeAreaView>
   );
 }
@@ -418,6 +487,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.base,
+  },
+  pickerDialog: {
+    width: '100%',
+    maxWidth: 400,
+    maxHeight: '70%',
+    backgroundColor: colors.bgCard,
+    borderRadius: radius.xl,
+    padding: spacing.xl,
+  },
+  pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
+  },
+  pickerRowText: {
+    flex: 1,
+    fontSize: typography.sizes.base,
+    color: colors.textPrimary,
   },
   kav:    { width: '100%', maxWidth: 400 },
   dialog: {

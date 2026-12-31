@@ -16,6 +16,7 @@ import { fileTotals } from '../utils/helpers';
 import { useStore } from '../store/useStore';
 import { useCurrency } from '../hooks/useCurrency';
 import { IconButton } from './IconButton';
+import { BudgetBar } from './BudgetBar';
 
 interface Props {
   file: ExpenseFile;
@@ -109,47 +110,54 @@ export function FileCard({ file }: Props) {
           delayLongPress={400}
           activeOpacity={0.7}
         >
-          <View style={styles.left}>
-            <View style={styles.iconWrap}>
-              <Ionicons name="document-text-outline" size={20} color={colors.accent} />
+          <View style={styles.cardTop}>
+            <View style={styles.left}>
+              <View style={styles.iconWrap}>
+                <Ionicons name="document-text-outline" size={20} color={colors.accent} />
+              </View>
+              <View style={styles.info}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {file.name}
+                </Text>
+                <Text style={styles.meta}>
+                  {file.expenses.length} {file.expenses.length !== 1 ? 'entries' : 'entry'}
+                </Text>
+              </View>
             </View>
-            <View style={styles.info}>
-              <Text style={styles.name} numberOfLines={1}>
-                {file.name}
+            <View style={styles.right}>
+              <Text
+                style={[
+                  styles.total,
+                  hasIncome && (headline >= 0 ? styles.totalIncome : styles.totalNegative),
+                ]}
+              >
+                {formatAmount(headline)}
               </Text>
-              <Text style={styles.meta}>
-                {file.expenses.length} {file.expenses.length !== 1 ? 'entries' : 'entry'}
-              </Text>
+              <IconButton
+                name={file.favorite ? 'star' : 'star-outline'}
+                onPress={() => toggleFavorite(file.id)}
+                variant="ghost"
+                size={17}
+                color={file.favorite ? colors.star : colors.textMuted}
+                accessibilityLabel={file.favorite ? `Remove ${file.name} from favorites` : `Add ${file.name} to favorites`}
+                style={styles.deleteIconBtn}
+              />
+              <IconButton
+                name="trash-outline"
+                onPress={handleDelete}
+                variant="ghost"
+                size={16}
+                color={colors.danger}
+                accessibilityLabel={`Delete ${file.name}`}
+                style={styles.deleteIconBtn}
+              />
             </View>
           </View>
-          <View style={styles.right}>
-            <Text
-              style={[
-                styles.total,
-                hasIncome && (headline >= 0 ? styles.totalIncome : styles.totalNegative),
-              ]}
-            >
-              {formatAmount(headline)}
-            </Text>
-            <IconButton
-              name={file.favorite ? 'star' : 'star-outline'}
-              onPress={() => toggleFavorite(file.id)}
-              variant="ghost"
-              size={17}
-              color={file.favorite ? colors.star : colors.textMuted}
-              accessibilityLabel={file.favorite ? `Remove ${file.name} from favorites` : `Add ${file.name} to favorites`}
-              style={styles.deleteIconBtn}
-            />
-            <IconButton
-              name="trash-outline"
-              onPress={handleDelete}
-              variant="ghost"
-              size={16}
-              color={colors.danger}
-              accessibilityLabel={`Delete ${file.name}`}
-              style={styles.deleteIconBtn}
-            />
-          </View>
+          {file.budget ? (
+            <View style={styles.cardBudget}>
+              <BudgetBar budget={file.budget} spent={totals.expense} formatAmount={formatAmount} onPress={() => router.push(`/file/${file.id}`)} compact />
+            </View>
+          ) : null}
         </TouchableOpacity>
       </Animated.View>
     </View>
@@ -184,13 +192,18 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     backgroundColor: colors.bgCard,
     borderRadius: radius.lg,
     padding: spacing.base,
     ...shadows.sm,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardBudget: {
+    marginTop: spacing.sm,
   },
   left: {
     flexDirection: 'row',

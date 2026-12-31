@@ -19,6 +19,9 @@ export interface ExpenseFile {
   createdAt: string;
   updatedAt: string;
   favorite?: boolean;
+  /** Optional monthly-style spending limit for this file. Compared against
+   *  the file's expense total (not net balance) — undefined/0 means unset. */
+  budget?: number;
 }
 
 export interface DeletedExpenseFile extends ExpenseFile {

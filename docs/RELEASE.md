@@ -88,7 +88,7 @@ actually publish.
 
 ```bash
 npm run type-check     # must pass
-npm test               # must pass (129 tests)
+npm test               # must pass (132 tests)
 npx expo-doctor        # must be 21/21
 ```
 
@@ -433,6 +433,14 @@ on a device. Walk these on at least two different phones:
 - [ ] **Haptics**: adding/deleting an entry, erasing all data, and
       finishing a backup/restore should each give a short vibration on a
       real device (not meaningfully testable in an emulator)
+- [ ] **Budget**: open a file → tap "Set a budget" → enter an amount →
+      Save → a progress bar appears under the file name and on that
+      file's Home card; add entries past the budget → the bar turns red;
+      clear the budget → the bar/prompt reflects that correctly
+- [ ] **Quick Add**: with 2+ files, tap the lightning-bolt icon on Home →
+      pick a file → add an entry → confirm it lands in the right file
+      without having to open it first. With exactly 1 file, the picker
+      should be skipped entirely
 - [ ] **Rotate / small screen / large font** (Settings → Display → Font size: max)
 - [ ] **Airplane mode** — everything must still work (app is offline-first)
 - [ ] **Kill and relaunch** — data persists
@@ -660,3 +668,11 @@ design again.
     nothing reads it yet (there's only one format so far), but a future
     format change can detect and migrate an older backup instead of
     just failing to parse it.
+- **Budgets are a single number per file, not per period.** `budget` on
+  `ExpenseFile` (`src/types/index.ts`) is compared against that file's
+  whole-lifetime expense total (`fileTotals().expense`), not a monthly
+  reset — there's no "budget resets each month" concept, since files
+  themselves are already how this app's users separate periods (a file
+  per month is the existing convention). Deliberately simple for now;
+  a recurring/resetting budget would need its own period-tracking
+  logic, not just this field.

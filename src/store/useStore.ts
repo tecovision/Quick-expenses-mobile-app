@@ -104,6 +104,8 @@ interface StoreState {
   clearDeletedFiles: () => void;
   renameFile: (id: string, name: string) => void;
   toggleFavorite: (id: string) => void;
+  /** Pass undefined/0 to clear the budget. */
+  setFileBudget: (id: string, budget: number | undefined) => void;
 
   // ── Expenses ───────────────────────────────────────────────────
   addExpense: (
@@ -299,6 +301,14 @@ export const useStore = create<StoreState>((set, get) => ({
   toggleFavorite: (id) => {
     const files = get().files.map(f =>
       f.id === id ? { ...f, favorite: !f.favorite } : f
+    );
+    set({ files });
+    saveFiles(files);
+  },
+
+  setFileBudget: (id, budget) => {
+    const files = get().files.map(f =>
+      f.id === id ? { ...f, budget: budget && budget > 0 ? budget : undefined } : f
     );
     set({ files });
     saveFiles(files);

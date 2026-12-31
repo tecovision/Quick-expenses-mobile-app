@@ -17,6 +17,8 @@ import {
   TouchableWithoutFeedback,
   LayoutAnimation,
   UIManager,
+  Modal,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -27,6 +29,7 @@ import { UndoToast } from '@/components/UndoToast';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { IconButton } from '@/components/IconButton';
 import { CalculatorSheet } from '@/components/CalculatorSheet';
+import { BudgetBar } from '@/components/BudgetBar';
 import { colors, typography, spacing, radius, layout } from '@/constants/theme';
 import {
   formatDateTime,
@@ -199,6 +202,7 @@ export default function FileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const file          = useStore(s => s.getFile(id));
   const renameFile    = useStore(s => s.renameFile);
+  const setFileBudget = useStore(s => s.setFileBudget);
   const addExpense    = useStore(s => s.addExpense);
   const updateExpense = useStore(s => s.updateExpense);
   const deleteExpense = useStore(s => s.deleteExpense);
@@ -221,6 +225,8 @@ export default function FileScreen() {
 
   const [isRenaming, setIsRenaming] = useState(false);
   const [nameInput, setNameInput]   = useState('');
+  const [showBudgetModal, setShowBudgetModal] = useState(false);
+  const [budgetInput, setBudgetInput] = useState('');
   const [exporting, setExporting]   = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -585,6 +591,29 @@ export default function FileScreen() {
     setIsRenaming(false);
   };
 
+  const openBudgetModal = () => {
+    setBudgetInput(file.budget ? String(file.budget) : '');
+    setShowBudgetModal(true);
+  };
+  const saveBudget = () => {
+    if (!budgetInput.trim()) {
+      setFileBudget(file.id, undefined);
+      setShowBudgetModal(false);
+      return;
+    }
+    const parsed = parseAmount(budgetInput);
+    if (parsed === null) {
+      Alert.alert('Invalid Amount', 'Enter an amount between 0.01 and 999,999,999,999, or leave it blank to remove the budget.');
+      return;
+    }
+    setFileBudget(file.id, parsed);
+    setShowBudgetModal(false);
+  };
+  const clearBudget = () => {
+    setFileBudget(file.id, undefined);
+    setShowBudgetModal(false);
+  };
+
   // ── Render ────────────────────────────────────────────────────
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -626,6 +655,16 @@ export default function FileScreen() {
             />
           )}
         </View>
+      </View>
+
+      {/* ── Budget ── */}
+      <View style={[styles.budgetWrap, layout.content]}>
+        <BudgetBar
+          budget={file.budget}
+          spent={totals.expense}
+          formatAmount={formatAmount}
+          onPress={openBudgetModal}
+        />
       </View>
 
       {/* ── Search bar ── */}
@@ -1021,6 +1060,45 @@ export default function FileScreen() {
         onClose={() => setShowCalculator(false)}
       />
 
+      {/* ── Budget modal ── */}
+      <Modal visible={showBudgetModal} transparent animationType="fade" onRequestClose={() => setShowBudgetModal(false)}>
+        <Pressable style={styles.budgetOverlay} onPress={() => setShowBudgetModal(false)}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.budgetKav}>
+            <Pressable style={styles.budgetDialog} onPress={() => {}}>
+              <Text style={styles.budgetDialogTitle}>Set a Budget</Text>
+              <Text style={styles.budgetDialogSub}>
+                Get a visual warning in this file once your spending passes this amount.
+              </Text>
+              <TextInput
+                style={styles.budgetDialogInput}
+                value={budgetInput}
+                onChangeText={setBudgetInput}
+                placeholder={`e.g. ${currency.symbol}5000`}
+                placeholderTextColor={colors.textLabel}
+                keyboardType="decimal-pad"
+                autoFocus
+                returnKeyType="done"
+                onSubmitEditing={saveBudget}
+              />
+              <View style={styles.budgetDialogButtons}>
+                {file.budget ? (
+                  <TouchableOpacity style={styles.budgetRemoveBtn} onPress={clearBudget}>
+                    <Text style={styles.budgetRemoveBtnText}>Remove</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity style={styles.budgetRemoveBtn} onPress={() => setShowBudgetModal(false)}>
+                    <Text style={styles.budgetRemoveBtnText}>Cancel</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity style={styles.budgetSaveBtn} onPress={saveBudget}>
+                  <Text style={styles.budgetSaveBtnText}>Save</Text>
+                </TouchableOpacity>
+              </View>
+            </Pressable>
+          </KeyboardAvoidingView>
+        </Pressable>
+      </Modal>
+
     </SafeAreaView>
   );
 }
@@ -1069,6 +1147,73 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     minWidth: 56,
     justifyContent: 'flex-end',
+  },
+
+  // ── Budget ──────────────────────────────────────────────────
+  budgetWrap: {
+    marginHorizontal: spacing.base,
+    marginBottom: spacing.sm,
+  },
+  budgetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.base,
+  },
+  budgetKav: { width: '100%', maxWidth: 400 },
+  budgetDialog: {
+    backgroundColor: colors.bgCard,
+    borderRadius: radius.xl,
+    padding: spacing.xl,
+  },
+  budgetDialogTitle: {
+    fontSize: typography.sizes.lg,
+    fontWeight: typography.weights.semibold,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+  },
+  budgetDialogSub: {
+    fontSize: typography.sizes.sm,
+    color: colors.textMuted,
+    marginBottom: spacing.lg,
+  },
+  budgetDialogInput: {
+    backgroundColor: colors.bgSurface,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    fontSize: typography.sizes.base,
+    color: colors.textPrimary,
+  },
+  budgetDialogButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xl,
+  },
+  budgetRemoveBtn: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    backgroundColor: colors.bgSurface,
+  },
+  budgetRemoveBtnText: {
+    fontSize: typography.sizes.base,
+    fontWeight: typography.weights.medium,
+    color: colors.textMuted,
+  },
+  budgetSaveBtn: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    backgroundColor: colors.accent,
+  },
+  budgetSaveBtnText: {
+    fontSize: typography.sizes.base,
+    fontWeight: typography.weights.semibold,
+    color: colors.white,
   },
 
   // ── Search ──────────────────────────────────────────────────

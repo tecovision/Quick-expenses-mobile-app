@@ -273,6 +273,32 @@ describe('expenses', () => {
   });
 });
 
+describe('budgets', () => {
+  it('sets a budget on a file', () => {
+    useStore.setState({ files: [makeFile({ id: 'f1' })] });
+
+    useStore.getState().setFileBudget('f1', 5000);
+
+    expect(useStore.getState().getFile('f1')?.budget).toBe(5000);
+  });
+
+  it('clears a budget when given undefined', () => {
+    useStore.setState({ files: [makeFile({ id: 'f1', budget: 5000 })] });
+
+    useStore.getState().setFileBudget('f1', undefined);
+
+    expect(useStore.getState().getFile('f1')?.budget).toBeUndefined();
+  });
+
+  it('treats a budget of 0 as unset', () => {
+    useStore.setState({ files: [makeFile({ id: 'f1' })] });
+
+    useStore.getState().setFileBudget('f1', 0);
+
+    expect(useStore.getState().getFile('f1')?.budget).toBeUndefined();
+  });
+});
+
 describe('daily reminder', () => {
   it('schedules and persists when enabled with permission granted', async () => {
     const ok = await useStore.getState().setReminderEnabled(true);

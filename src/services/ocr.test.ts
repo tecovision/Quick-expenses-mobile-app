@@ -58,7 +58,7 @@ describe('recognizeReceiptText', () => {
   });
 
   it('falls back to the original image if reading its size fails', async () => {
-    jest.spyOn(Image, 'getSize').mockImplementation((_uri, _success, failure) => failure(new Error('boom')));
+    jest.spyOn(Image, 'getSize').mockImplementation((_uri, _success, failure) => failure!(new Error('boom')));
 
     await recognizeReceiptText('file://unreadable.jpg');
 
