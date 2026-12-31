@@ -41,6 +41,7 @@ beforeEach(() => {
   mockedStorage.loadTodos.mockResolvedValue([]);
   mockedStorage.loadNotes.mockResolvedValue([]);
   mockedStorage.loadConverterPrefs.mockResolvedValue(DEFAULT_CONVERTER);
+  mockedStorage.loadRecurring.mockResolvedValue([]);
   mockedStorage.saveLastBackupAt.mockResolvedValue(undefined);
   mockedAttachments.attachmentPath.mockImplementation((basename: string) => `file:///documents/attachments/${basename}`);
 });
@@ -142,6 +143,32 @@ describe('applyBackup', () => {
     expect(mockedStorage.saveTodos).toHaveBeenCalledWith(manifest.data.todos);
     expect(mockedStorage.saveNotes).toHaveBeenCalledWith(manifest.data.notes);
     expect(mockedStorage.saveConverterPrefs).toHaveBeenCalledWith(manifest.data.converter);
+    // A backup made before recurring entries existed has no `recurring`
+    // field at all -- must default to an empty list, not crash.
+    expect(mockedStorage.saveRecurring).toHaveBeenCalledWith([]);
+  });
+
+  it('restores recurring templates when the backup has them', async () => {
+    const zip = new JSZip();
+    const recurring = [{
+      id: 'r1', fileId: 'f1', particular: 'Rent', amount: 500, type: 'expense' as const,
+      frequency: 'monthly' as const, nextDueDate: '2026-07-01', createdAt: '',
+    }];
+    const manifest = {
+      formatVersion: 1,
+      exportedAt: '2026-12-01T00:00:00Z',
+      data: {
+        files: [makeFile()],
+        deletedFiles: [],
+        currency: DEFAULT_CURRENCY, reminder: DEFAULT_REMINDER,
+        todos: [], notes: [], converter: DEFAULT_CONVERTER,
+        recurring,
+      },
+    };
+
+    await applyBackup({ manifest, zip });
+
+    expect(mockedStorage.saveRecurring).toHaveBeenCalledWith(recurring);
   });
 
   it('restores an entry with no photo untouched', async () => {

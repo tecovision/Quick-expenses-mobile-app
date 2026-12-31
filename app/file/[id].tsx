@@ -30,6 +30,7 @@ import { PhotoViewer } from '@/components/PhotoViewer';
 import { IconButton } from '@/components/IconButton';
 import { CalculatorSheet } from '@/components/CalculatorSheet';
 import { BudgetBar } from '@/components/BudgetBar';
+import { RecurringModal } from '@/components/RecurringModal';
 import { colors, typography, spacing, radius, layout } from '@/constants/theme';
 import {
   formatDateTime,
@@ -227,6 +228,7 @@ export default function FileScreen() {
   const [nameInput, setNameInput]   = useState('');
   const [showBudgetModal, setShowBudgetModal] = useState(false);
   const [budgetInput, setBudgetInput] = useState('');
+  const [showRecurringModal, setShowRecurringModal] = useState(false);
   const [exporting, setExporting]   = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -643,6 +645,12 @@ export default function FileScreen() {
         )}
 
         <View style={styles.headerActions}>
+          <IconButton
+            name="repeat-outline"
+            onPress={() => setShowRecurringModal(true)}
+            size={19}
+            accessibilityLabel="Recurring entries"
+          />
           {exporting ? (
             <ActivityIndicator size="small" color={colors.textPrimary} />
           ) : (
@@ -1098,6 +1106,14 @@ export default function FileScreen() {
           </KeyboardAvoidingView>
         </Pressable>
       </Modal>
+
+      {/* ── Recurring entries modal ── */}
+      <RecurringModal
+        visible={showRecurringModal}
+        fileId={file.id}
+        formatAmount={formatAmount}
+        onClose={() => setShowRecurringModal(false)}
+      />
 
     </SafeAreaView>
   );

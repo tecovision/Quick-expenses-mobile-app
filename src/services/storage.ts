@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Currency, DeletedExpenseFile, ExpenseFile, Note, TodoItem } from '../types';
+import { Currency, DeletedExpenseFile, ExpenseFile, Note, RecurringTemplate, TodoItem } from '../types';
 import { DEFAULT_CURRENCY } from '../constants/currencies';
 import { approxRate } from '../constants/approxRates';
 import { captureError } from './monitoring';
@@ -21,6 +21,7 @@ const KEYS = {
   bioPromptAck: '@quickexpenses/biometric_prompt_ack',
   lastBackupAt: '@quickexpenses/last_backup_at',
   lastSeenVersion: '@quickexpenses/last_seen_version',
+  recurring: '@quickexpenses/recurring',
 } as const;
 
 // ── Files ────────────────────────────────────────────────────────
@@ -231,6 +232,27 @@ export async function saveNotes(notes: Note[]): Promise<void> {
     await AsyncStorage.setItem(KEYS.notes, JSON.stringify(notes));
   } catch (e) {
     captureError(e, { op: 'saveNotes', count: notes.length });
+  }
+}
+
+// ── Recurring entries ────────────────────────────────────────────
+export async function loadRecurring(): Promise<RecurringTemplate[]> {
+  try {
+    const data = await AsyncStorage.getItem(KEYS.recurring);
+    if (!data) return [];
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    captureError(e, { op: 'loadRecurring' });
+    return [];
+  }
+}
+
+export async function saveRecurring(templates: RecurringTemplate[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEYS.recurring, JSON.stringify(templates));
+  } catch (e) {
+    captureError(e, { op: 'saveRecurring', count: templates.length });
   }
 }
 

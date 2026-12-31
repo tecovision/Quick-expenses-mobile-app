@@ -69,6 +69,7 @@ beforeEach(() => {
   mockedStorage.loadConverterPrefs.mockResolvedValue(DEFAULT_CONVERTER);
   mockedStorage.loadBiometricEnabled.mockResolvedValue(false);
   mockedStorage.hasSeenBiometricPrompt.mockResolvedValue(true);
+  mockedStorage.loadRecurring.mockResolvedValue([]);
   mockedBiometric.isBiometricAvailable.mockResolvedValue(false);
   mockedBiometric.authenticate.mockResolvedValue(true);
 });
@@ -296,6 +297,62 @@ describe('budgets', () => {
     useStore.getState().setFileBudget('f1', 0);
 
     expect(useStore.getState().getFile('f1')?.budget).toBeUndefined();
+  });
+});
+
+describe('recurring entries', () => {
+  it('adds a template and immediately creates its first occurrence', () => {
+    useStore.setState({ files: [makeFile({ id: 'f1' })], recurring: [] });
+
+    useStore.getState().addRecurring('f1', 'Rent', 1000, 'expense', 'monthly');
+
+    const file = useStore.getState().getFile('f1')!;
+    expect(file.expenses).toHaveLength(1);
+    expect(file.expenses[0]).toMatchObject({ particular: 'Rent', amount: 1000, type: 'expense' });
+    expect(useStore.getState().recurringForFile('f1')).toHaveLength(1);
+    expect(mockedStorage.saveFiles).toHaveBeenCalled();
+    expect(mockedStorage.saveRecurring).toHaveBeenCalled();
+  });
+
+  it('ignores a blank particular or non-positive amount', () => {
+    useStore.setState({ files: [makeFile({ id: 'f1' })], recurring: [] });
+
+    useStore.getState().addRecurring('f1', '   ', 1000, 'expense', 'monthly');
+    useStore.getState().addRecurring('f1', 'Rent', 0, 'expense', 'monthly');
+
+    expect(useStore.getState().recurring).toHaveLength(0);
+  });
+
+  it('deletes a recurring template without touching past entries', () => {
+    useStore.setState({ files: [makeFile({ id: 'f1' })], recurring: [] });
+    useStore.getState().addRecurring('f1', 'Rent', 1000, 'expense', 'monthly');
+    const [template] = useStore.getState().recurring;
+
+    useStore.getState().deleteRecurring(template.id);
+
+    expect(useStore.getState().recurring).toHaveLength(0);
+    expect(useStore.getState().getFile('f1')!.expenses).toHaveLength(1); // unaffected
+  });
+
+  it('loadData creates a due occurrence and drops a template whose file was deleted', async () => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    mockedStorage.loadFiles.mockResolvedValue([makeFile({ id: 'f1' })]);
+    mockedStorage.loadRecurring.mockResolvedValue([
+      {
+        id: 'r1', fileId: 'f1', particular: 'Rent', amount: 1000, type: 'expense',
+        frequency: 'monthly', nextDueDate: todayIso, createdAt: '',
+      },
+      {
+        id: 'r2', fileId: 'missing-file', particular: 'Gym', amount: 50, type: 'expense',
+        frequency: 'monthly', nextDueDate: todayIso, createdAt: '',
+      },
+    ]);
+
+    await useStore.getState().loadData();
+
+    expect(useStore.getState().getFile('f1')!.expenses).toHaveLength(1);
+    expect(useStore.getState().recurring).toHaveLength(1);
+    expect(useStore.getState().recurring[0].id).toBe('r1');
   });
 });
 

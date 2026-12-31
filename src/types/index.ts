@@ -49,3 +49,17 @@ export interface Note {
   createdAt: string;
   updatedAt: string;
 }
+
+export type RecurringFrequency = 'daily' | 'weekly' | 'monthly';
+
+export interface RecurringTemplate {
+  id: string;
+  fileId: string;
+  particular: string;
+  amount: number;
+  type: EntryType;
+  frequency: RecurringFrequency;
+  /** ISO date (yyyy-mm-dd) of the next occurrence still owed. */
+  nextDueDate: string;
+  createdAt: string;
+}

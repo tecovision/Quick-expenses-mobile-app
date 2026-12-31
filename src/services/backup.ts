@@ -9,11 +9,12 @@ import {
   loadTodos, saveTodos,
   loadNotes, saveNotes,
   loadConverterPrefs, saveConverterPrefs, ConverterPrefs,
+  loadRecurring, saveRecurring,
   saveLastBackupAt,
 } from './storage';
 import { attachmentPath, writeAttachment, deleteAllAttachments } from './attachments';
 import { cacheDir, saveToDevice, SaveResult } from './fileSave';
-import { ExpenseFile, DeletedExpenseFile, Currency, Note, TodoItem } from '../types';
+import { ExpenseFile, DeletedExpenseFile, Currency, Note, TodoItem, RecurringTemplate } from '../types';
 
 /**
  * Manual backup/restore — a single .zip the user saves anywhere they like
@@ -36,6 +37,8 @@ interface BackupData {
   todos: TodoItem[];
   notes: Note[];
   converter: ConverterPrefs;
+  /** Absent in a backup made before recurring entries existed. */
+  recurring?: RecurringTemplate[];
 }
 
 interface BackupManifest {
@@ -78,8 +81,8 @@ function toDevicePaths<T extends ExpenseFile>(files: T[]): T[] {
 }
 
 async function buildBackupBase64(): Promise<string> {
-  const [files, deletedFiles, currency, reminder, todos, notes, converter] = await Promise.all([
-    loadFiles(), loadDeletedFiles(), loadCurrency(), loadReminderPrefs(), loadTodos(), loadNotes(), loadConverterPrefs(),
+  const [files, deletedFiles, currency, reminder, todos, notes, converter, recurring] = await Promise.all([
+    loadFiles(), loadDeletedFiles(), loadCurrency(), loadReminderPrefs(), loadTodos(), loadNotes(), loadConverterPrefs(), loadRecurring(),
   ]);
 
   const zip = new JSZip();
@@ -106,7 +109,7 @@ async function buildBackupBase64(): Promise<string> {
     data: {
       files: toPortable(files),
       deletedFiles: toPortable(deletedFiles),
-      currency, reminder, todos, notes, converter,
+      currency, reminder, todos, notes, converter, recurring,
     },
   };
   zip.file(MANIFEST_NAME, JSON.stringify(manifest));
@@ -205,5 +208,6 @@ export async function applyBackup({ manifest, zip }: ParsedBackup): Promise<void
     saveTodos(data.todos),
     saveNotes(data.notes),
     saveConverterPrefs(data.converter),
+    saveRecurring(data.recurring ?? []),
   ]);
 }

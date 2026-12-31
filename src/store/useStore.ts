@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Currency, DeletedExpenseFile, EntryType, Expense, ExpenseFile, Note, TodoItem } from '../types';
+import { Currency, DeletedExpenseFile, EntryType, Expense, ExpenseFile, Note, RecurringFrequency, RecurringTemplate, TodoItem } from '../types';
 import {
   loadFiles, saveFiles,
   loadDeletedFiles, saveDeletedFiles,
@@ -13,6 +13,7 @@ import {
   loadConverterPrefs, saveConverterPrefs, defaultConverterPrefs, ConverterPrefs,
   loadBiometricEnabled, saveBiometricEnabled,
   hasSeenBiometricPrompt, markBiometricPromptSeen,
+  loadRecurring, saveRecurring,
   clearAllData,
 } from '../services/storage';
 import { deleteAttachment } from '../services/attachments';
@@ -25,6 +26,7 @@ import {
 import { isBiometricAvailable, authenticate } from '../services/biometric';
 import { DEFAULT_CURRENCY } from '../constants/currencies';
 import { uid } from '../utils/helpers';
+import { advanceRecurring } from '../utils/recurring';
 
 const DELETED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -47,6 +49,7 @@ interface StoreState {
   todos: TodoItem[];
   notes: Note[];
   converter: ConverterPrefs;
+  recurring: RecurringTemplate[];
 
   biometricSupported: boolean;
   biometricEnabled: boolean;
@@ -80,6 +83,17 @@ interface StoreState {
   updateNote: (id: string, title: string, body: string) => void;
   deleteNote: (id: string) => void;
   restoreNote: (note: Note, index: number) => void;
+
+  // ── Recurring entries ────────────────────────────────────────────
+  recurringForFile: (fileId: string) => RecurringTemplate[];
+  addRecurring: (
+    fileId: string,
+    particular: string,
+    amount: number,
+    type: EntryType,
+    frequency: RecurringFrequency
+  ) => void;
+  deleteRecurring: (id: string) => void;
 
   // ── Currency converter ────────────────────────────────────────
   setConverterPrefs: (prefs: Partial<ConverterPrefs>) => void;
@@ -148,6 +162,7 @@ export const useStore = create<StoreState>((set, get) => ({
   todos: [],
   notes: [],
   converter: defaultConverterPrefs(),
+  recurring: [],
 
   biometricSupported: false,
   biometricEnabled: false,
@@ -158,6 +173,7 @@ export const useStore = create<StoreState>((set, get) => ({
     const [
       files, allDeletedFiles, currency, firstLaunch, seeded, reminder, noticeAck,
       todos, notes, converter, biometricEnabled, biometricSupported, bioPromptSeen,
+      recurringTemplates,
     ] = await Promise.all([
       loadFiles(),
       loadDeletedFiles(),
@@ -172,6 +188,7 @@ export const useStore = create<StoreState>((set, get) => ({
       loadBiometricEnabled(),
       isBiometricAvailable(),
       hasSeenBiometricPrompt(),
+      loadRecurring(),
     ]);
 
     // Re-assert the scheduled reminder on every launch — cheap, and it
@@ -212,8 +229,19 @@ export const useStore = create<StoreState>((set, get) => ({
     }
 
     if (firstLaunch) markLaunched(); // fire-and-forget; don't await
+
+    // Create any entries a recurring template owes as of today. There's no
+    // background execution in an offline app, so this is how they actually
+    // get created — on every launch/refresh instead of on their due date.
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const dueResult = advanceRecurring(recurringTemplates, seededFiles, todayIso);
+    if (dueResult.changed) {
+      saveFiles(dueResult.files);
+      saveRecurring(dueResult.templates);
+    }
+
     set({
-      files: seededFiles,
+      files: dueResult.files,
       deletedFiles,
       currency,
       isLoading: false,
@@ -223,6 +251,7 @@ export const useStore = create<StoreState>((set, get) => ({
       todos,
       notes,
       converter,
+      recurring: dueResult.templates,
       biometricSupported,
       biometricEnabled,
       showBiometricPrompt: biometricSupported && !biometricEnabled && !bioPromptSeen,
@@ -493,6 +522,39 @@ export const useStore = create<StoreState>((set, get) => ({
     notes.splice(Math.min(index, notes.length), 0, note);
     set({ notes });
     saveNotes(notes);
+  },
+
+  // ── Recurring entries ──────────────────────────────────────────────
+  recurringForFile: (fileId) => get().recurring.filter(t => t.fileId === fileId),
+
+  addRecurring: (fileId, particular, amount, type, frequency) => {
+    const trimmed = particular.trim();
+    if (!trimmed || amount <= 0) return;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const template: RecurringTemplate = {
+      id: uid(),
+      fileId,
+      particular: trimmed,
+      amount,
+      type,
+      frequency,
+      nextDueDate: todayIso,
+      createdAt: new Date().toISOString(),
+    };
+    // Starting "due today" means the first occurrence should land right now,
+    // not wait for the next catch-up pass — run it through the same
+    // advance logic immediately so adding it also creates today's entry.
+    const due = advanceRecurring([template], get().files, todayIso);
+    const recurring = [...due.templates, ...get().recurring];
+    set({ files: due.files, recurring });
+    saveFiles(due.files);
+    saveRecurring(recurring);
+  },
+
+  deleteRecurring: (id) => {
+    const recurring = get().recurring.filter(t => t.id !== id);
+    set({ recurring });
+    saveRecurring(recurring);
   },
 
   // ── Currency converter ────────────────────────────────────────────

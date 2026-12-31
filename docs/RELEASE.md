@@ -88,7 +88,7 @@ actually publish.
 
 ```bash
 npm run type-check     # must pass
-npm test               # must pass (132 tests)
+npm test               # must pass (142 tests)
 npx expo-doctor        # must be 21/21
 ```
 
@@ -236,6 +236,7 @@ with entries, the note/photo entry, the export dialog, and the Tools hub.
 > • Set a budget per file and see a progress bar as you spend
 > • Insights screen compares spending across all your files
 > • Quick Add an entry straight from the Home screen
+> • Recurring entries for rent, subscriptions, or anything else repeating
 > • Table view with running totals
 > • Attach receipt photos, pinch to zoom — included in the exported PDF
 > • Optional notes on any entry
@@ -447,6 +448,13 @@ on a device. Walk these on at least two different phones:
 - [ ] **Insights**: Tools → Insights with 0-1 files shows the empty state;
       with several files showing different totals, the bars should be
       visibly proportional to each other and sorted oldest-to-newest
+- [ ] **Recurring entries**: open a file → tap the repeat icon → add a
+      recurring entry → an entry for today is created immediately and
+      the template appears in the list. Force-close and relaunch the app
+      after changing the device clock forward a few days/weeks/months →
+      confirm the catch-up entries appear with the right dates. Delete a
+      file that has a recurring template targeting it → reopen the app →
+      confirm it doesn't crash and the orphaned template is gone
 - [ ] **Rotate / small screen / large font** (Settings → Display → Font size: max)
 - [ ] **Airplane mode** — everything must still work (app is offline-first)
 - [ ] **Kill and relaunch** — data persists
@@ -674,6 +682,20 @@ design again.
     nothing reads it yet (there's only one format so far), but a future
     format change can detect and migrate an older backup instead of
     just failing to parse it.
+- **Recurring entries run on app launch/refresh, not on their actual due
+  date.** There's no background execution in an offline Expo app without
+  a much bigger investment (a background task API, battery-optimization
+  exemptions, etc.) for a feature this size, so `advanceRecurring`
+  (`src/utils/recurring.ts`) runs from `loadData()` instead — every
+  occurrence owed since the template's `nextDueDate` is created the next
+  time the app is opened or refreshed, backdated to its real due date
+  (not today's date). Capped at 24 catch-up entries per template so a
+  daily reminder left untouched for a year doesn't flood a file; past
+  that it skips the rest of the backlog instead of leaving the template
+  stuck in the past. Monthly frequency uses plain `setUTCMonth` math, so
+  a recurring entry due on the 31st rolls into early the next month in a
+  shorter one (e.g. Jan 31 → Mar 3, skipping February) — a known quirk,
+  not treated as a bug worth its own end-of-month clamping logic yet.
 - **Budgets are a single number per file, not per period.** `budget` on
   `ExpenseFile` (`src/types/index.ts`) is compared against that file's
   whole-lifetime expense total (`fileTotals().expense`), not a monthly
