@@ -133,10 +133,14 @@ export function formatTime(hour: number, minute: number): string {
 }
 
 export function timeAgo(isoString: string): string {
-  const days = Math.floor((Date.now() - new Date(isoString).getTime()) / 86_400_000);
+  const days = daysSince(isoString);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 30) return `${days} days ago`;
   return formatDate(isoString);
+}
+
+export function daysSince(isoString: string): number {
+  return Math.floor((Date.now() - new Date(isoString).getTime()) / 86_400_000);
 }
 

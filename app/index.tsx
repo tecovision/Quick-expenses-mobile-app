@@ -16,15 +16,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Constants from 'expo-constants';
 import { useStore } from '@/store/useStore';
 import { FileCard } from '@/components/FileCard';
 import { EmptyState } from '@/components/EmptyState';
 import { CurrencyPicker } from '@/components/CurrencyPicker';
+import { WhatsNewModal } from '@/components/WhatsNewModal';
 import { IconButton } from '@/components/IconButton';
 import { Button } from '@/components/Button';
 import { colors, typography, spacing, radius, shadows, layout } from '@/constants/theme';
 import { Currency } from '@/types';
-import { MAX_FILE_NAME_LENGTH } from '@/utils/helpers';
+import { MAX_FILE_NAME_LENGTH, daysSince } from '@/utils/helpers';
+import { loadLastSeenVersion, saveLastSeenVersion, loadLastBackupAt } from '@/services/storage';
+
+const BACKUP_NUDGE_AFTER_DAYS = 30;
 
 export default function HomeScreen() {
   const files           = useStore(s => s.files);
@@ -44,8 +49,11 @@ export default function HomeScreen() {
   const [searchOpen, setSearchOpen]           = useState(false);
   const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
   const [isFirstLaunch, setIsFirstLaunch]     = useState(false);
+  const [showWhatsNew, setShowWhatsNew]       = useState(false);
+  const [showBackupNudge, setShowBackupNudge] = useState(false);
 
   const searchRef = useRef<TextInput>(null);
+  const version = Constants.expoConfig?.version ?? '1.0.0';
 
   useEffect(() => {
     // Wait for the one-time privacy / terms notice to be dismissed before
@@ -56,6 +64,26 @@ export default function HomeScreen() {
       markPickerShown();
     }
   }, [showOnLaunch, noticeVisible]);
+
+  useEffect(() => {
+    // A version the user has never seen before means there's a real update
+    // to call out. The very first time this check ever runs (seen === null,
+    // true for every install until now), there's nothing to compare against
+    // yet, so it just starts tracking silently instead of popping up.
+    loadLastSeenVersion().then((seen) => {
+      if (seen !== null && seen !== version) setShowWhatsNew(true);
+      if (seen !== version) saveLastSeenVersion(version);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (files.length < 2) return;
+    loadLastBackupAt().then((lastBackupAt) => {
+      if (lastBackupAt === null || daysSince(lastBackupAt) >= BACKUP_NUDGE_AFTER_DAYS) {
+        setShowBackupNudge(true);
+      }
+    });
+  }, [files.length]);
 
   const toggleSearch = () => {
     if (searchOpen) {
@@ -161,6 +189,27 @@ export default function HomeScreen() {
         </View>
       )}
 
+      {/* ── Backup nudge ── */}
+      {showBackupNudge && (
+        <TouchableOpacity
+          style={[styles.nudge, layout.content]}
+          onPress={() => { setShowBackupNudge(false); router.push('/settings'); }}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="cloud-upload-outline" size={18} color={colors.accent} />
+          <Text style={styles.nudgeText} numberOfLines={2}>
+            You haven't backed up in a while — tap to back up your data
+          </Text>
+          <TouchableOpacity
+            onPress={() => setShowBackupNudge(false)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Dismiss"
+          >
+            <Ionicons name="close" size={16} color={colors.textMuted} />
+          </TouchableOpacity>
+        </TouchableOpacity>
+      )}
+
       {/* ── File list ── */}
       <SectionList
         sections={sections}
@@ -260,6 +309,9 @@ export default function HomeScreen() {
         isFirstLaunch={isFirstLaunch}
       />
 
+      {/* ── What's new ── */}
+      <WhatsNewModal visible={showWhatsNew} onDismiss={() => setShowWhatsNew(false)} />
+
     </SafeAreaView>
   );
 }
@@ -307,6 +359,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderLight,
     height: 42,
+  },
+  nudge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.md,
+    marginHorizontal: spacing.base,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  nudgeText: {
+    flex: 1,
+    fontSize: typography.sizes.xs,
+    color: colors.textPrimary,
   },
   searchIcon:  { marginRight: spacing.sm },
   searchInput: {

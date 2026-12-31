@@ -43,6 +43,7 @@ import { deleteAttachment } from '@/services/attachments';
 import { pickPhoto, PhotoSource } from '@/services/photoPicker';
 import { captureError } from '@/services/monitoring';
 import { Expense, EntryType } from '@/types';
+import { tapSuccess, tapWarning } from '@/utils/haptics';
 
 // LayoutAnimation needs to be opted-in on old-architecture Android.
 if (
@@ -340,6 +341,7 @@ export default function FileScreen() {
 
   const handleDelete = useCallback((expId: string, name: string) => {
     if (!fileId) return;
+    tapWarning();
     const { getFile, deleteExpense: removeExpense } = useStore.getState();
 
     // Commit any still-pending previous delete first
@@ -386,6 +388,7 @@ export default function FileScreen() {
 
   // ── Handlers ──────────────────────────────────────────────────
   const commitAdd = (trimmed: string, parsed: number) => {
+    tapSuccess();
     addExpense(file.id, trimmed, parsed, entryType, {
       note:     note.trim() || undefined,
       photoUri: photoUri || undefined,

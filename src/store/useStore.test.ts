@@ -359,6 +359,19 @@ describe('to-do list', () => {
     expect(useStore.getState().todos).toHaveLength(0);
   });
 
+  it('restores a deleted task at its original position', () => {
+    useStore.getState().addTodo('A');
+    useStore.getState().addTodo('B');
+    useStore.getState().addTodo('C'); // order: C, B, A
+    const middle = useStore.getState().todos[1]; // 'B'
+
+    useStore.getState().deleteTodo(middle.id);
+    useStore.getState().restoreTodo(middle, 1);
+
+    const texts = useStore.getState().todos.map(t => t.text);
+    expect(texts).toEqual(['C', 'B', 'A']);
+  });
+
   it('clears only completed tasks', () => {
     useStore.getState().addTodo('Keep');
     useStore.getState().addTodo('Done');
@@ -406,6 +419,18 @@ describe('notepad', () => {
     useStore.getState().deleteNote(note.id);
 
     expect(useStore.getState().notes).toHaveLength(0);
+  });
+
+  it('restores a deleted note at its original position', () => {
+    useStore.getState().addNote('First', '');
+    useStore.getState().addNote('Second', '');
+    const [second] = useStore.getState().notes;
+
+    useStore.getState().deleteNote(second.id);
+    useStore.getState().restoreNote(second, 0);
+
+    const titles = useStore.getState().notes.map(n => n.title);
+    expect(titles).toEqual(['Second', 'First']);
   });
 });
 

@@ -20,6 +20,7 @@ const KEYS = {
   biometric:    '@quickexpenses/biometric_enabled',
   bioPromptAck: '@quickexpenses/biometric_prompt_ack',
   lastBackupAt: '@quickexpenses/last_backup_at',
+  lastSeenVersion: '@quickexpenses/last_seen_version',
 } as const;
 
 // ── Files ────────────────────────────────────────────────────────
@@ -322,6 +323,23 @@ export async function loadLastBackupAt(): Promise<string | null> {
 export async function saveLastBackupAt(isoString: string): Promise<void> {
   try {
     await AsyncStorage.setItem(KEYS.lastBackupAt, isoString);
+  } catch { /* non-critical */ }
+}
+
+// ── "What's new" highlight ────────────────────────────────────────
+// Tracks the app version the user last saw the highlight for, so an update
+// is called out exactly once, then never again for that version.
+export async function loadLastSeenVersion(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(KEYS.lastSeenVersion);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveLastSeenVersion(version: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEYS.lastSeenVersion, version);
   } catch { /* non-critical */ }
 }
 

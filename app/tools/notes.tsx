@@ -1,16 +1,18 @@
 import React, { useState, useMemo } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet,
-  Modal, Pressable, KeyboardAvoidingView, Platform, Alert,
+  Modal, Pressable, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useStore } from '@/store/useStore';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
+import { UndoToast } from '@/components/UndoToast';
 import { colors, typography, spacing, radius, shadows, layout } from '@/constants/theme';
 import { timeAgo } from '@/utils/helpers';
 import { Note } from '@/types';
+import { tapSuccess, tapWarning } from '@/utils/haptics';
 
 const MAX_TITLE_LENGTH = 100;
 const MAX_BODY_LENGTH = 5000;
@@ -20,6 +22,7 @@ export default function NotesScreen() {
   const addNote = useStore(s => s.addNote);
   const updateNote = useStore(s => s.updateNote);
   const deleteNote = useStore(s => s.deleteNote);
+  const restoreNote = useStore(s => s.restoreNote);
 
   const sorted = useMemo(
     () => [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -30,6 +33,7 @@ export default function NotesScreen() {
   const [isNew, setIsNew] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<{ note: Note; index: number } | null>(null);
 
   const openNew = () => {
     setIsNew(true);
@@ -54,16 +58,23 @@ export default function NotesScreen() {
 
   const handleSave = () => {
     if (!title.trim() && !body.trim()) return close();
+    tapSuccess();
     if (isNew) addNote(title, body);
     else if (editing) updateNote(editing.id, title, body);
     close();
   };
 
   const handleDelete = (note: Note) => {
-    Alert.alert('Delete Note', `Delete "${note.title || 'Untitled'}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deleteNote(note.id) },
-    ]);
+    tapWarning();
+    const index = notes.findIndex(n => n.id === note.id);
+    deleteNote(note.id);
+    setPendingDelete({ note, index });
+  };
+
+  const handleUndoDelete = () => {
+    if (!pendingDelete) return;
+    restoreNote(pendingDelete.note, pendingDelete.index);
+    setPendingDelete(null);
   };
 
   return (
@@ -107,6 +118,13 @@ export default function NotesScreen() {
             subtitle="Tap + to write your first note"
           />
         }
+      />
+
+      <UndoToast
+        visible={!!pendingDelete}
+        message={pendingDelete ? `Deleted "${pendingDelete.note.title || 'Untitled'}"` : ''}
+        onUndo={handleUndoDelete}
+        onDismiss={() => setPendingDelete(null)}
       />
 
       {/* Editor */}

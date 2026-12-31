@@ -14,7 +14,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useShareIntentContext } from 'expo-share-intent';
-import { recognizeText } from 'expo-mlkit-ocr';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStore } from '@/store/useStore';
 import { IconButton } from '@/components/IconButton';
@@ -24,6 +23,7 @@ import { colors, typography, spacing, radius, layout } from '@/constants/theme';
 import { parseAmount, MAX_PARTICULAR_LENGTH, MAX_NOTE_LENGTH } from '@/utils/helpers';
 import { parseSharedReceipt } from '@/utils/receiptParser';
 import { persistAttachment, deleteAttachment } from '@/services/attachments';
+import { recognizeReceiptText } from '@/services/ocr';
 import { EntryType } from '@/types';
 
 /**
@@ -104,7 +104,7 @@ export default function ReceiptImportScreen() {
     typeTouchedRef.current = false;
     let cancelled = false;
     setOcrRunning(true);
-    recognizeText(sharedImage.path)
+    recognizeReceiptText(sharedImage.path)
       .then((result) => {
         if (cancelled) return;
         if (particularRef.current.trim() || amountRef.current.trim()) return;

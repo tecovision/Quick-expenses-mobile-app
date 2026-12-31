@@ -20,6 +20,7 @@ import { exportAllAsZip } from '@/services/export';
 import { shareBackup, downloadBackup, readBackup, previewOf, ParsedBackup } from '@/services/backup';
 import { loadLastBackupAt } from '@/services/storage';
 import { captureError } from '@/services/monitoring';
+import { tapSuccess, tapWarning } from '@/utils/haptics';
 
 export default function SettingsScreen() {
   const currency      = useStore(s => s.currency);
@@ -114,6 +115,7 @@ export default function SettingsScreen() {
                   text: 'Erase Everything',
                   style: 'destructive',
                   onPress: async () => {
+                    tapWarning();
                     setResetting(true);
                     try {
                       await resetAllData();
@@ -152,6 +154,7 @@ export default function SettingsScreen() {
     try {
       const result = await downloadBackup();
       if (result.status === 'saved') {
+        tapSuccess();
         setLastBackupAt(new Date().toISOString());
         Alert.alert(
           'Backed Up',
@@ -171,6 +174,7 @@ export default function SettingsScreen() {
     setBackingUp(true);
     try {
       await shareBackup();
+      tapSuccess();
       setLastBackupAt(new Date().toISOString());
     } catch (e) {
       captureError(e, { op: 'shareBackup' });
@@ -208,6 +212,7 @@ export default function SettingsScreen() {
             setRestoring(true);
             try {
               await restoreFromBackup(parsed);
+              tapSuccess();
               router.replace('/');
             } catch (e) {
               captureError(e, { op: 'restoreFromBackup' });

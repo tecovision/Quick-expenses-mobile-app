@@ -6,7 +6,19 @@ import {
   formatSignedAmount,
   formatCurrency,
   uid,
+  daysSince,
 } from './helpers';
+
+describe('daysSince', () => {
+  it('returns 0 for a timestamp from today', () => {
+    expect(daysSince(new Date().toISOString())).toBe(0);
+  });
+
+  it('returns the whole number of days elapsed', () => {
+    const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    expect(daysSince(tenDaysAgo)).toBe(10);
+  });
+});
 
 describe('parseAmount', () => {
   it('accepts plain positive numbers', () => {

@@ -88,7 +88,7 @@ actually publish.
 
 ```bash
 npm run type-check     # must pass
-npm test               # must pass (121 tests)
+npm test               # must pass (129 tests)
 npx expo-doctor        # must be 21/21
 ```
 
@@ -420,6 +420,19 @@ on a device. Walk these on at least two different phones:
       for Restore → a clear "can't restore" message appears, nothing in
       the app is touched
 - [ ] **Delete + undo** an entry; delete a file and restore from Recently Deleted
+- [ ] **To-Do / Notepad — delete + undo**: delete a task and a note, tap
+      **Undo** on each toast before it expires, confirm both come back at
+      their original position
+- [ ] **What's New**: bump the version locally, relaunch — the highlight
+      modal should appear once, then never again for that version. A
+      fresh install must never see it (first run only shows the privacy
+      notice / currency picker)
+- [ ] **Backup nudge**: with 2+ files and no backup ever taken, the Home
+      screen should show the "back up your data" banner; dismissing it
+      (X) hides it for the rest of that session; tapping it opens Settings
+- [ ] **Haptics**: adding/deleting an entry, erasing all data, and
+      finishing a backup/restore should each give a short vibration on a
+      real device (not meaningfully testable in an emulator)
 - [ ] **Rotate / small screen / large font** (Settings → Display → Font size: max)
 - [ ] **Airplane mode** — everything must still work (app is offline-first)
 - [ ] **Kill and relaunch** — data persists

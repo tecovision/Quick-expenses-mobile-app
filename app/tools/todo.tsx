@@ -9,8 +9,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStore } from '@/store/useStore';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
+import { UndoToast } from '@/components/UndoToast';
 import { colors, typography, spacing, radius, shadows, layout } from '@/constants/theme';
 import { TodoItem } from '@/types';
+import { tapLight, tapSuccess, tapWarning } from '@/utils/haptics';
 
 const MAX_TODO_LENGTH = 200;
 
@@ -57,24 +59,38 @@ export default function TodoScreen() {
   const addTodo = useStore(s => s.addTodo);
   const toggleTodo = useStore(s => s.toggleTodo);
   const deleteTodo = useStore(s => s.deleteTodo);
+  const restoreTodo = useStore(s => s.restoreTodo);
   const clearCompletedTodos = useStore(s => s.clearCompletedTodos);
 
   const [text, setText] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<{ item: TodoItem; index: number } | null>(null);
 
   const remaining = useMemo(() => todos.filter(t => !t.done).length, [todos]);
   const hasCompleted = useMemo(() => todos.some(t => t.done), [todos]);
 
   const handleAdd = () => {
     if (!text.trim()) return;
+    tapSuccess();
     addTodo(text);
     setText('');
   };
 
+  const handleToggle = (id: string) => {
+    tapLight();
+    toggleTodo(id);
+  };
+
   const handleDelete = (item: TodoItem) => {
-    Alert.alert('Delete Task', `Delete "${item.text}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deleteTodo(item.id) },
-    ]);
+    tapWarning();
+    const index = todos.findIndex(t => t.id === item.id);
+    deleteTodo(item.id);
+    setPendingDelete({ item, index });
+  };
+
+  const handleUndoDelete = () => {
+    if (!pendingDelete) return;
+    restoreTodo(pendingDelete.item, pendingDelete.index);
+    setPendingDelete(null);
   };
 
   const handleClearCompleted = () => {
@@ -113,7 +129,7 @@ export default function TodoScreen() {
         renderItem={({ item }) => (
           <TodoRow
             item={item}
-            onToggle={() => toggleTodo(item.id)}
+            onToggle={() => handleToggle(item.id)}
             onDelete={() => handleDelete(item)}
           />
         )}
@@ -124,6 +140,13 @@ export default function TodoScreen() {
             subtitle="Add your first task below"
           />
         }
+      />
+
+      <UndoToast
+        visible={!!pendingDelete}
+        message={pendingDelete ? `Deleted "${pendingDelete.item.text}"` : ''}
+        onUndo={handleUndoDelete}
+        onDismiss={() => setPendingDelete(null)}
       />
 
       <KeyboardAvoidingView

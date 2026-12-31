@@ -72,12 +72,14 @@ interface StoreState {
   toggleTodo: (id: string) => void;
   editTodo: (id: string, text: string) => void;
   deleteTodo: (id: string) => void;
+  restoreTodo: (item: TodoItem, index: number) => void;
   clearCompletedTodos: () => void;
 
   // ── Notepad ────────────────────────────────────────────────────
   addNote: (title: string, body: string) => void;
   updateNote: (id: string, title: string, body: string) => void;
   deleteNote: (id: string) => void;
+  restoreNote: (note: Note, index: number) => void;
 
   // ── Currency converter ────────────────────────────────────────
   setConverterPrefs: (prefs: Partial<ConverterPrefs>) => void;
@@ -430,6 +432,13 @@ export const useStore = create<StoreState>((set, get) => ({
     saveTodos(todos);
   },
 
+  restoreTodo: (item, index) => {
+    const todos = [...get().todos];
+    todos.splice(Math.min(index, todos.length), 0, item);
+    set({ todos });
+    saveTodos(todos);
+  },
+
   clearCompletedTodos: () => {
     const todos = get().todos.filter(t => !t.done);
     set({ todos });
@@ -465,6 +474,13 @@ export const useStore = create<StoreState>((set, get) => ({
 
   deleteNote: (id) => {
     const notes = get().notes.filter(n => n.id !== id);
+    set({ notes });
+    saveNotes(notes);
+  },
+
+  restoreNote: (note, index) => {
+    const notes = [...get().notes];
+    notes.splice(Math.min(index, notes.length), 0, note);
     set({ notes });
     saveNotes(notes);
   },
