@@ -88,7 +88,7 @@ actually publish.
 
 ```bash
 npm run type-check     # must pass
-npm test               # must pass (142 tests)
+npm test               # must pass (147 tests)
 npx expo-doctor        # must be 21/21
 ```
 
@@ -237,6 +237,7 @@ with entries, the note/photo entry, the export dialog, and the Tools hub.
 > • Insights screen compares spending across all your files
 > • Quick Add an entry straight from the Home screen
 > • Recurring entries for rent, subscriptions, or anything else repeating
+> • Dark mode, following your system setting
 > • Table view with running totals
 > • Attach receipt photos, pinch to zoom — included in the exported PDF
 > • Optional notes on any entry
@@ -455,6 +456,19 @@ on a device. Walk these on at least two different phones:
       confirm the catch-up entries appear with the right dates. Delete a
       file that has a recurring template targeting it → reopen the app →
       confirm it doesn't crash and the orphaned template is gone
+- [ ] **Dark mode** — set the device to dark mode, force-close and
+      reopen the app (switching live while it's already running is not
+      supported — see Known Gaps). Check every screen that was touched
+      this round especially carefully: Home, a file, Settings, Tools,
+      Insights, the budget/recurring modals, and the lock screen. Look
+      for any text that's unreadable against its background and any
+      stray white flash (the splash screen's dark variant in particular
+      — hasn't been seen on a real device yet)
+- [ ] **Error Log**: Settings → About → Error Log with nothing logged
+      shows the empty state; trigger a real failure (e.g. airplane mode
+      during an action that needs it, or picking a corrupt file for
+      Restore) and confirm it shows up, Share produces readable text,
+      and Clear actually empties it
 - [ ] **Rotate / small screen / large font** (Settings → Display → Font size: max)
 - [ ] **Airplane mode** — everything must still work (app is offline-first)
 - [ ] **Kill and relaunch** — data persists
@@ -696,6 +710,34 @@ design again.
   a recurring entry due on the 31st rolls into early the next month in a
   shorter one (e.g. Jan 31 → Mar 3, skipping February) — a known quirk,
   not treated as a bug worth its own end-of-month clamping logic yet.
+- **Dark mode follows the system setting, but only from a cold start.**
+  `src/constants/theme.ts` picks `lightColors`/`darkColors` once, when the
+  JS bundle loads (`Appearance.getColorScheme()`), and every screen's
+  styles are built from that single `colors` export at module-load time —
+  the same pattern used everywhere else in the app. Toggling the phone's
+  system dark mode while QuickExpenses is already open won't re-color it
+  live; closing and reopening the app will. Making it live would mean
+  restructuring every screen's `StyleSheet.create()` to recompute from a
+  reactive theme value instead, which is a much bigger change for a
+  real-world edge case (most people aren't toggling system dark mode
+  mid-session). The splash screen also has a dark variant
+  (`app.json` → `expo-splash-screen` plugin → `dark`), reusing the same
+  image since it's a solid, non-transparent square icon that doesn't
+  need a different asset for each background. **Not yet seen rendered on
+  a real device** — give it an actual visual pass (every screen, both
+  themes) before this goes out.
+- **No third-party crash reporter (Sentry or similar).** `captureError`
+  (`src/services/monitoring.ts`) now also keeps a small on-device log
+  (last 50 entries, Settings → About → Error Log) so a real failure is at
+  least visible on the phone it happened on — but nothing is sent
+  anywhere. Wiring up a real reporter is a bigger decision than just
+  installing a package: it needs its own account/DSN (something only the
+  account owner can create, not done here) and very likely changes the
+  privacy policy / Play Data Safety form, since it would mean a
+  third-party service receiving crash data off-device for the first
+  time. `captureError`'s call sites throughout the app don't need to
+  change either way — wiring in a real reporter later is still the
+  one-file change this was designed for.
 - **Budgets are a single number per file, not per period.** `budget` on
   `ExpenseFile` (`src/types/index.ts`) is compared against that file's
   whole-lifetime expense total (`fileTotals().expense`), not a monthly

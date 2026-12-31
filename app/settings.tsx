@@ -504,6 +504,20 @@ export default function SettingsScreen() {
             <Ionicons name="open-outline" size={16} color={colors.textMuted} />
           </TouchableOpacity>
 
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push('/diagnostics')}
+            activeOpacity={0.7}
+          >
+            <View style={styles.rowLeft}>
+              <View style={[styles.iconWrap, { backgroundColor: colors.accentSoft }]}>
+                <Ionicons name="bug-outline" size={18} color={colors.accent} />
+              </View>
+              <Text style={styles.rowTitle}>Error Log</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
           <View style={[styles.row, { borderBottomWidth: 0 }]}>
             <View style={styles.rowLeft}>
               <View style={[styles.iconWrap, { backgroundColor: colors.accentSoft }]}>

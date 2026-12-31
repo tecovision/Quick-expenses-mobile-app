@@ -9,6 +9,7 @@ import { FirstRunNotice } from '@/components/FirstRunNotice';
 import { BiometricPrompt } from '@/components/BiometricPrompt';
 import { LockScreen } from '@/components/LockScreen';
 import { initMonitoring, captureError } from '@/services/monitoring';
+import { colors } from '@/constants/theme';
 
 // Start crash reporting before anything else can throw. No-ops without a DSN.
 initMonitoring();
@@ -44,11 +45,11 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, EBState> {
   }
 }
 const eb = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#F9F9F9' },
-  title:     { fontSize: 18, fontWeight: '600', color: '#1C1C1E', marginBottom: 8 },
-  message:   { fontSize: 13, color: '#787776', textAlign: 'center' },
-  retryBtn:  { marginTop: 20, backgroundColor: '#1C1C1E', borderRadius: 12, paddingHorizontal: 28, paddingVertical: 12 },
-  retryText: { fontSize: 15, fontWeight: '600', color: '#FFFFFF' },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: colors.bgApp },
+  title:     { fontSize: 18, fontWeight: '600', color: colors.textPrimary, marginBottom: 8 },
+  message:   { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
+  retryBtn:  { marginTop: 20, backgroundColor: colors.textPrimary, borderRadius: 12, paddingHorizontal: 28, paddingVertical: 12 },
+  retryText: { fontSize: 15, fontWeight: '600', color: colors.bgApp },
 });
 
 function RootLayout() {
@@ -121,11 +122,11 @@ function RootLayout() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: '#F9F9F9' },
+          contentStyle: { backgroundColor: colors.bgApp },
           animation: 'slide_from_right',
           // Edge swipe-back (iOS edge-only by default; the next two flags
           // make the swipe area cover the full screen on iOS and enable

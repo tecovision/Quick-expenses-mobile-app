@@ -1,4 +1,6 @@
-export const colors = {
+import { Appearance } from 'react-native';
+
+const lightColors = {
   bgApp: '#F9F9F9',
   bgCard: '#FFFFFF',
   bgSurface: '#F2F2F7',
@@ -35,6 +37,50 @@ export const colors = {
   expense: '#C0392B',
   expenseSoft: '#FFF1F0',
 } as const;
+
+// Same keys, dark backgrounds/text, same brand/status hues brightened just
+// enough to keep contrast on a dark surface. `white` is deliberately NOT
+// inverted — it's used for text/icons sitting on top of an always-colored
+// surface (a button, a badge), not as a light/dark background token.
+const darkColors = {
+  bgApp: '#121212',
+  bgCard: '#1E1E1E',
+  bgSurface: '#2A2A2C',
+  textPrimary: '#F2F2F2',
+  textMuted: '#9A9A9A',
+  textLabel: '#6E6E6E',
+  danger: '#FF6B5B',
+  border: 'rgba(255,255,255,0.14)',
+  borderLight: 'rgba(255,255,255,0.09)',
+  accent: '#0A84FF',
+  accentSoft: 'rgba(10,132,255,0.16)',
+  dangerSoft: 'rgba(255,107,91,0.15)',
+  star: '#FFB84D',
+  white: '#FFFFFF',
+
+  toolPurple: '#A78BFF',
+  toolPurpleSoft: 'rgba(167,139,255,0.16)',
+  toolGreen: '#34C77B',
+  toolGreenSoft: 'rgba(52,199,123,0.15)',
+  toolAmber: '#E8A33D',
+  toolAmberSoft: 'rgba(232,163,61,0.15)',
+  toolTeal: '#2DD4D4',
+  toolTealSoft: 'rgba(45,212,212,0.15)',
+
+  income: '#34C77B',
+  incomeSoft: 'rgba(52,199,123,0.15)',
+  expense: '#FF6B5B',
+  expenseSoft: 'rgba(255,107,91,0.15)',
+} as const;
+
+// Picked once when the JS bundle loads, not kept live in sync with the OS
+// setting while the app is running — see docs/RELEASE.md's Known Gaps for
+// why (every screen's StyleSheet.create() already reads `colors` at
+// module-load time; making that reactive would mean restructuring every
+// screen's styles to recompute on a theme change, not just this file).
+// A relaunch after the OS setting changes picks up the new scheme, same as
+// userInterfaceStyle itself only applies from the next cold start in practice.
+export const colors = Appearance.getColorScheme() === 'dark' ? darkColors : lightColors;
 
 // Reusable elevation presets — a soft, consistent "lift" for primary buttons
 // and tappable cards instead of ad-hoc shadow values scattered per screen.

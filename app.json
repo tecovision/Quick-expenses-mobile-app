@@ -2,10 +2,10 @@
   "expo": {
     "name": "QuickExpenses",
     "slug": "quickexpenses",
-    "version": "1.12.0",
+    "version": "1.13.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "scheme": "quickexpenses",
     "ios": {
       "supportsTablet": false,
@@ -65,7 +65,11 @@
         {
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#F9F9F9"
+          "backgroundColor": "#F9F9F9",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#121212"
+          }
         }
       ],
       "expo-status-bar",
