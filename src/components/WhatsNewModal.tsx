@@ -19,14 +19,19 @@ const HIGHLIGHTS: Highlight[] = [
     body: "Settings → Back Up Everything saves one file with all your data — put it in Google Drive or anywhere you trust, and restore it any time.",
   },
   {
-    icon: 'camera-outline',
-    title: 'Share a receipt, skip the typing',
-    body: 'Share a payment receipt photo into QuickExpenses and the amount and description fill in on their own.',
+    icon: 'speedometer-outline',
+    title: 'Set a budget per file',
+    body: 'A progress bar shows spending against a limit you set, right under the file name and on its Home card.',
   },
   {
-    icon: 'swap-vertical-outline',
-    title: 'Track income too',
-    body: 'Every file now has an Expense / Income toggle, with a running balance instead of just a total spent.',
+    icon: 'repeat-outline',
+    title: 'Recurring entries',
+    body: 'Rent, subscriptions, or anything repeating — set it up once and matching entries appear automatically from then on.',
+  },
+  {
+    icon: 'moon-outline',
+    title: 'Dark mode',
+    body: 'The app now follows your phone\u2019s system dark mode setting.',
   },
 ];
 
