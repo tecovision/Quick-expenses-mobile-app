@@ -233,6 +233,9 @@ with entries, the note/photo entry, the export dialog, and the Tools hub.
 > • Track both income and expenses in the same file, with a running balance
 > • One-file backup and restore — put it anywhere, including Google Drive
 > • Share a payment receipt straight into an expense entry (reads the amount automatically)
+> • Set a budget per file and see a progress bar as you spend
+> • Insights screen compares spending across all your files
+> • Quick Add an entry straight from the Home screen
 > • Table view with running totals
 > • Attach receipt photos, pinch to zoom — included in the exported PDF
 > • Optional notes on any entry
@@ -441,6 +444,9 @@ on a device. Walk these on at least two different phones:
       pick a file → add an entry → confirm it lands in the right file
       without having to open it first. With exactly 1 file, the picker
       should be skipped entirely
+- [ ] **Insights**: Tools → Insights with 0-1 files shows the empty state;
+      with several files showing different totals, the bars should be
+      visibly proportional to each other and sorted oldest-to-newest
 - [ ] **Rotate / small screen / large font** (Settings → Display → Font size: max)
 - [ ] **Airplane mode** — everything must still work (app is offline-first)
 - [ ] **Kill and relaunch** — data persists

@@ -24,6 +24,8 @@ export const colors = {
   toolGreenSoft: '#EAFBF1',
   toolAmber: '#C17D0A',
   toolAmberSoft: '#FFF7E6',
+  toolTeal: '#0E8A8A',
+  toolTealSoft: '#E6F7F7',
 
   // Entry-type colors — shared by the amount text, the add-row type toggle,
   // totals, and PDF export, wherever an entry's income/expense sign needs

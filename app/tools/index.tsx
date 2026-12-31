@@ -7,13 +7,21 @@ import { IconButton } from '@/components/IconButton';
 import { colors, typography, spacing, radius, shadows, layout } from '@/constants/theme';
 
 const TOOLS: {
-  href: '/tools/converter' | '/tools/calculator' | '/tools/todo' | '/tools/notes';
+  href: '/tools/converter' | '/tools/calculator' | '/tools/todo' | '/tools/notes' | '/tools/insights';
   icon: React.ComponentProps<typeof Ionicons>['name'];
   title: string;
   subtitle: string;
   tint: string;
   color: string;
 }[] = [
+  {
+    href: '/tools/insights',
+    icon: 'bar-chart-outline',
+    title: 'Insights',
+    subtitle: 'Compare spending across files',
+    tint: colors.toolTealSoft,
+    color: colors.toolTeal,
+  },
   {
     href: '/tools/converter',
     icon: 'swap-horizontal-outline',
