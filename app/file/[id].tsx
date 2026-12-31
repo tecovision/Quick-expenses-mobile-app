@@ -37,7 +37,8 @@ import {
   MAX_NOTE_LENGTH,
 } from '@/utils/helpers';
 import { useCurrency } from '@/hooks/useCurrency';
-import { exportToPDF, downloadPDF, openSavedFile } from '@/services/export';
+import { exportToPDF, downloadPDF } from '@/services/export';
+import { openSavedFile } from '@/services/fileSave';
 import { deleteAttachment } from '@/services/attachments';
 import { pickPhoto, PhotoSource } from '@/services/photoPicker';
 import { captureError } from '@/services/monitoring';

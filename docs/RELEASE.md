@@ -88,7 +88,7 @@ actually publish.
 
 ```bash
 npm run type-check     # must pass
-npm test               # must pass (111 tests)
+npm test               # must pass (121 tests)
 npx expo-doctor        # must be 21/21
 ```
 
@@ -228,9 +228,11 @@ with entries, the note/photo entry, the export dialog, and the Tools hub.
 **Full description:**
 > QuickExpenses is a straightforward expense and income tracker built for speed and privacy. Create files for trips, projects, or months, and add entries in seconds from a single row — description, amount, an optional note, and a receipt photo. A quick tap marks any entry as money in or money out, so income and expenses live side by side in the same file with a running balance.
 >
-> Everything stays on your device. There's no account to create, no cloud sync, and no ads. When you need to hand something over, export any file as a PDF, or bundle every file into a single ZIP.
+> Everything stays on your device. There's no account to create, no cloud sync, and no ads. Back up everything into one file whenever you want — save it to Google Drive or anywhere else you trust — and restore it on any device.
 >
 > • Track both income and expenses in the same file, with a running balance
+> • One-file backup and restore — put it anywhere, including Google Drive
+> • Share a payment receipt straight into an expense entry (reads the amount automatically)
 > • Table view with running totals
 > • Attach receipt photos, pinch to zoom — included in the exported PDF
 > • Optional notes on any entry
@@ -399,6 +401,24 @@ on a device. Walk these on at least two different phones:
       hosted pages
 - [ ] **Export**: verify notes and photos appear in the PDF
 - [ ] **Export all as ZIP** from Settings with several files (PDF only now)
+- [ ] **Backup — create**: Settings → Back Up Everything → Download → the
+      folder picker appears the first time → a `.zip` lands in that
+      folder. Share instead → the system share sheet opens with **Save to
+      Drive** available as a direct option. "Last backed up" updates to
+      "just now" either way
+- [ ] **Backup — restore**: Settings → Restore From Backup → pick that same
+      `.zip` → a confirmation shows the backup's date, file count and
+      entry count → **Restore** → the app reloads with that exact data
+      (including photos — confirm a photo-attached entry's image still
+      opens correctly after restore, not just a broken thumbnail) →
+      lands back on Home
+- [ ] **Backup — cross-device-like test**: restore the same backup on top
+      of *different* current data (add a throwaway file first, then
+      restore) → confirm the throwaway file is gone afterward (restore
+      replaces everything, it doesn't merge)
+- [ ] **Backup — bad file**: pick a random non-backup file (a photo, a PDF)
+      for Restore → a clear "can't restore" message appears, nothing in
+      the app is touched
 - [ ] **Delete + undo** an entry; delete a file and restore from Recently Deleted
 - [ ] **Rotate / small screen / large font** (Settings → Display → Font size: max)
 - [ ] **Airplane mode** — everything must still work (app is offline-first)
@@ -596,3 +616,34 @@ design again.
   no migration step, no re-save-on-load; every read site treats a missing
   `type` as `'expense'` (see `fileTotals`/`fileHeadlineTotal` in
   `src/utils/helpers.ts`).
+- **Backup/restore is a manual file, not an automatic cloud sync.** By
+  deliberate choice over Google Sign-In + automatic Drive sync: that
+  alternative needs its own Google Cloud Console project, an OAuth
+  consent screen, and Google's own verification review for the Drive
+  scope before it works for real users (days, outside anyone's control),
+  plus it would mean rewriting the privacy policy and Data Safety answers
+  since the app would no longer be purely offline. The manual approach
+  (`src/services/backup.ts`) needs none of that: one `.zip` (JSON +
+  every attached photo bundled in, not just referenced) the user saves or
+  shares wherever they choose — Google Drive included, via the normal
+  "Save to Drive" share-sheet option, same as any other file. The app
+  itself never talks to any account or server; putting the file
+  somewhere durable is still entirely the user's call, which is also why
+  this didn't need a privacy-policy change.
+  - **What's included**: files, deleted files (Recently Deleted),
+    currency, reminder time/enabled, to-dos, notes, converter prefs, and
+    every attached photo.
+  - **What's deliberately excluded** (device-specific, not portable):
+    the first-run/seeded/notice-acknowledged flags, the remembered
+    download folder (a `content://` URI meaningless on another device),
+    and the biometric-lock flag (enrollment is device-specific — the
+    user re-enables App Lock manually after a restore if they want it).
+  - **Restore fully replaces, never merges** — deletes existing
+    attachments first, then writes the backup's data, specifically to
+    avoid ID-collision/merge-conflict logic. There's no undo for this
+    (unlike normal file deletion); the Settings confirmation is
+    deliberately explicit about it being a full replacement.
+  - `formatVersion` in the manifest exists for forward compatibility —
+    nothing reads it yet (there's only one format so far), but a future
+    format change can detect and migrate an older backup instead of
+    just failing to parse it.

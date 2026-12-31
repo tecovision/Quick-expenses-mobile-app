@@ -10,6 +10,21 @@ async function ensureDir() {
   }
 }
 
+/** This device's absolute path for an attachment, given just its filename. */
+export function attachmentPath(basename: string): string {
+  return `${ATTACHMENTS_DIR}${basename}`;
+}
+
+/** Writes base64 image data straight to a fresh attachment file — used when
+ *  restoring a backup, where the bytes come from inside a zip rather than
+ *  from a native photo picker. */
+export async function writeAttachment(basename: string, base64: string): Promise<string> {
+  await ensureDir();
+  const dest = attachmentPath(basename);
+  await FileSystem.writeAsStringAsync(dest, base64, { encoding: FileSystem.EncodingType.Base64 });
+  return dest;
+}
+
 /**
  * Copy a picked image from its temporary URI into the app's persistent
  * documentDirectory/attachments/. Returns the new persistent file:// URI.

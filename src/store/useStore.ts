@@ -16,6 +16,7 @@ import {
   clearAllData,
 } from '../services/storage';
 import { deleteAttachment } from '../services/attachments';
+import { applyBackup, ParsedBackup } from '../services/backup';
 import {
   requestNotificationPermission,
   scheduleDailyReminder,
@@ -127,6 +128,8 @@ interface StoreState {
   // ── Danger zone ───────────────────────────────────────────────
   /** Wipes every file, setting and attachment, then reloads as if freshly installed. */
   resetAllData: () => Promise<void>;
+  /** Replaces everything with a parsed backup, then reloads. */
+  restoreFromBackup: (parsed: ParsedBackup) => Promise<void>;
 }
 
 export const useStore = create<StoreState>((set, get) => ({
@@ -521,6 +524,14 @@ export const useStore = create<StoreState>((set, get) => ({
     // Re-running the normal startup load re-seeds the two default files,
     // the first-run notice and the currency picker — exactly like a fresh
     // install, since every "have I done this before" flag was just wiped.
+    await get().loadData();
+  },
+
+  restoreFromBackup: async (parsed) => {
+    // Same reasoning as resetAllData: stop a reminder scheduled against
+    // prefs that are about to be overwritten by the backup's own.
+    await cancelDailyReminder();
+    await applyBackup(parsed);
     await get().loadData();
   },
 }));

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   Alert, ActivityIndicator, Switch, Linking, ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import * as DocumentPicker from 'expo-document-picker';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { useStore } from '@/store/useStore';
@@ -13,9 +14,11 @@ import { TimePicker } from '@/components/TimePicker';
 import { IconButton } from '@/components/IconButton';
 import { colors, typography, spacing, radius, shadows, layout } from '@/constants/theme';
 import { Currency } from '@/types';
-import { formatTime } from '@/utils/helpers';
+import { formatTime, formatDate, timeAgo } from '@/utils/helpers';
 import { PRIVACY_POLICY_URL, TERMS_URL } from '@/constants/legal';
 import { exportAllAsZip } from '@/services/export';
+import { shareBackup, downloadBackup, readBackup, previewOf, ParsedBackup } from '@/services/backup';
+import { loadLastBackupAt } from '@/services/storage';
 import { captureError } from '@/services/monitoring';
 
 export default function SettingsScreen() {
@@ -32,6 +35,7 @@ export default function SettingsScreen() {
   const biometricEnabled   = useStore(s => s.biometricEnabled);
   const setBiometricEnabled = useStore(s => s.setBiometricEnabled);
   const resetAllData       = useStore(s => s.resetAllData);
+  const restoreFromBackup  = useStore(s => s.restoreFromBackup);
 
   const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
@@ -39,6 +43,13 @@ export default function SettingsScreen() {
   const [togglingReminder, setTogglingReminder] = useState(false);
   const [togglingBiometric, setTogglingBiometric] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadLastBackupAt().then(setLastBackupAt);
+  }, []);
 
   const handleReminderToggle = async (next: boolean) => {
     if (togglingReminder) return;
@@ -133,6 +144,96 @@ export default function SettingsScreen() {
       Alert.alert('Failed', 'Could not build the archive. Please try again.');
     } finally {
       setBulkExporting(false);
+    }
+  };
+
+  const runBackupDownload = async () => {
+    setBackingUp(true);
+    try {
+      const result = await downloadBackup();
+      if (result.status === 'saved') {
+        setLastBackupAt(new Date().toISOString());
+        Alert.alert(
+          'Backed Up',
+          'Your backup was saved to your device. Move it to Google Drive (or anywhere else you trust) to keep it safe if you lose this phone.'
+        );
+      }
+      // 'shared' (iOS) / 'cancelled' — no extra message needed
+    } catch (e) {
+      captureError(e, { op: 'downloadBackup' });
+      Alert.alert('Failed', 'Could not create the backup. Please try again.');
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  const runBackupShare = async () => {
+    setBackingUp(true);
+    try {
+      await shareBackup();
+      setLastBackupAt(new Date().toISOString());
+    } catch (e) {
+      captureError(e, { op: 'shareBackup' });
+      Alert.alert('Failed', 'Could not create the backup. Please try again.');
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  const promptBackup = () => {
+    Alert.alert(
+      'Back Up Everything',
+      'Save every project, expense, photo, note and to-do into a single file you can store anywhere — including Google Drive.',
+      [
+        { text: 'Download', onPress: runBackupDownload },
+        { text: 'Share (e.g. to Drive)', onPress: runBackupShare },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
+  };
+
+  const confirmAndRestore = (parsed: ParsedBackup) => {
+    const preview = previewOf(parsed);
+    Alert.alert(
+      'Restore This Backup?',
+      `From ${formatDate(preview.exportedAt)} — ${preview.fileCount} project${preview.fileCount !== 1 ? 's' : ''}, ` +
+        `${preview.entryCount} entr${preview.entryCount !== 1 ? 'ies' : 'y'}.\n\n` +
+        'This replaces everything currently in the app with what\'s in this backup. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore',
+          style: 'destructive',
+          onPress: async () => {
+            setRestoring(true);
+            try {
+              await restoreFromBackup(parsed);
+              router.replace('/');
+            } catch (e) {
+              captureError(e, { op: 'restoreFromBackup' });
+              Alert.alert('Failed', 'Could not restore this backup. Please try again.');
+            } finally {
+              setRestoring(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleRestore = async () => {
+    const picked = await DocumentPicker.getDocumentAsync({ type: '*/*' });
+    if (picked.canceled || !picked.assets?.[0]) return;
+
+    setRestoring(true);
+    try {
+      const parsed = await readBackup(picked.assets[0].uri);
+      setRestoring(false);
+      confirmAndRestore(parsed);
+    } catch (e) {
+      setRestoring(false);
+      const message = e instanceof Error ? e.message : 'This file could not be read as a QuickExpenses backup.';
+      Alert.alert('Can\u2019t Restore', message);
     }
   };
 
@@ -253,6 +354,52 @@ export default function SettingsScreen() {
         <Text style={[styles.sectionLabel, { marginTop: spacing.xl }]}>BACKUP</Text>
         <View style={styles.card}>
           <TouchableOpacity
+            style={styles.row}
+            onPress={promptBackup}
+            activeOpacity={0.7}
+            disabled={backingUp || restoring}
+          >
+            <View style={styles.rowLeft}>
+              <View style={[styles.iconWrap, { backgroundColor: colors.accentSoft }]}>
+                <Ionicons name="cloud-upload-outline" size={18} color={colors.accent} />
+              </View>
+              <View>
+                <Text style={styles.rowTitle}>Back Up Everything</Text>
+                <Text style={styles.rowSub}>
+                  {lastBackupAt ? `Last backed up ${timeAgo(lastBackupAt)}` : 'Never backed up — save a copy you can restore from'}
+                </Text>
+              </View>
+            </View>
+            {backingUp ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : (
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.row}
+            onPress={handleRestore}
+            activeOpacity={0.7}
+            disabled={backingUp || restoring}
+          >
+            <View style={styles.rowLeft}>
+              <View style={[styles.iconWrap, { backgroundColor: colors.accentSoft }]}>
+                <Ionicons name="cloud-download-outline" size={18} color={colors.accent} />
+              </View>
+              <View>
+                <Text style={styles.rowTitle}>Restore From Backup</Text>
+                <Text style={styles.rowSub}>Replace everything with a backup file</Text>
+              </View>
+            </View>
+            {restoring ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : (
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.row, { borderBottomWidth: 0 }]}
             onPress={runBulkExport}
             activeOpacity={0.7}
@@ -265,7 +412,7 @@ export default function SettingsScreen() {
               <View>
                 <Text style={styles.rowTitle}>Export All Files</Text>
                 <Text style={styles.rowSub}>
-                  {files.length} file{files.length !== 1 ? 's' : ''} as PDF (.zip)
+                  {files.length} file{files.length !== 1 ? 's' : ''} as PDF (.zip) — for reading, not restoring
                 </Text>
               </View>
             </View>

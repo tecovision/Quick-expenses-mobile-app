@@ -88,8 +88,14 @@ describe('downloadPDF (Android)', () => {
 
   afterAll(() => { require('react-native').Platform.OS = ORIGINAL_OS; });
 
-  it('writes straight into a previously granted folder without prompting', async () => {
+  // The generic "save to a device folder" mechanics (first-time prompt,
+  // stale-grant recovery, cancellation) now live in fileSave.ts and are
+  // tested there directly — this just confirms downloadPDF wires its own
+  // specifics (filename from the file's name, PDF mimetype, temp-file
+  // cleanup) into that shared mechanism correctly.
+  it('writes straight into a previously granted folder without prompting, and cleans up the temp print file', async () => {
     mockedStorage.loadDownloadDir.mockResolvedValue('content://tree/downloads');
+    const deleteAsync = FileSystem.deleteAsync as jest.Mock;
 
     const res = await downloadPDF(makeFile());
 
@@ -103,39 +109,7 @@ describe('downloadPDF (Android)', () => {
       'content://tree/downloads', 'June_Trip', 'application/pdf'
     );
     expect(writeAsStringAsync).toHaveBeenCalled();
-  });
-
-  it('asks for a folder the first time and remembers it', async () => {
-    mockedStorage.loadDownloadDir.mockResolvedValue(null);
-
-    const res = await downloadPDF(makeFile());
-
-    expect(res.status).toBe('saved');
-    expect(SAF.requestDirectoryPermissionsAsync).toHaveBeenCalled();
-    expect(mockedStorage.saveDownloadDir).toHaveBeenCalledWith('content://tree/downloads');
-  });
-
-  it('drops a stale grant, re-asks, and still saves', async () => {
-    mockedStorage.loadDownloadDir.mockResolvedValue('content://tree/gone');
-    SAF.createFileAsync
-      .mockRejectedValueOnce(new Error('permission revoked'))
-      .mockResolvedValueOnce('content://tree/downloads/June_Trip.pdf');
-
-    const res = await downloadPDF(makeFile());
-
-    expect(res.status).toBe('saved');
-    expect(mockedStorage.clearDownloadDir).toHaveBeenCalled();
-    expect(SAF.requestDirectoryPermissionsAsync).toHaveBeenCalled();
-  });
-
-  it('reports cancellation when the user dismisses the folder picker', async () => {
-    mockedStorage.loadDownloadDir.mockResolvedValue(null);
-    SAF.requestDirectoryPermissionsAsync.mockResolvedValue({ granted: false } as any);
-
-    const res = await downloadPDF(makeFile());
-
-    expect(res).toEqual({ status: 'cancelled' });
-    expect(writeAsStringAsync).not.toHaveBeenCalled();
+    expect(deleteAsync).toHaveBeenCalledWith('file:///cache/tmp.pdf', { idempotent: true });
   });
 });
 

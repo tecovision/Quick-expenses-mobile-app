@@ -19,6 +19,7 @@ const KEYS = {
   converter:    '@quickexpenses/converter',
   biometric:    '@quickexpenses/biometric_enabled',
   bioPromptAck: '@quickexpenses/biometric_prompt_ack',
+  lastBackupAt: '@quickexpenses/last_backup_at',
 } as const;
 
 // ── Files ────────────────────────────────────────────────────────
@@ -304,6 +305,23 @@ export async function hasSeenBiometricPrompt(): Promise<boolean> {
 export async function markBiometricPromptSeen(): Promise<void> {
   try {
     await AsyncStorage.setItem(KEYS.bioPromptAck, '1');
+  } catch { /* non-critical */ }
+}
+
+// ── Backup/restore ───────────────────────────────────────────────
+// Just a nudge ("Last backed up 12 days ago") — not load-bearing for the
+// backup itself, which lives entirely in the exported file.
+export async function loadLastBackupAt(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(KEYS.lastBackupAt);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveLastBackupAt(isoString: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEYS.lastBackupAt, isoString);
   } catch { /* non-critical */ }
 }
 
